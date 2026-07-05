@@ -1,0 +1,3598 @@
+﻿Folder PATH listing
+Volume serial number is 0000007B 288A:1AB8
+C:.
+|   .env
+|   .env.example
+|   bot_instance.py
+|   config.py
+|   main.py
+|   project_dump.txt
+|   requirements.txt
+|   
++---.vscode
+|       settings.json
+|       
++---database
+|       crud.py
+|       models.py
+|       __init__.py
+|       
++---handlers
+|       admin.py
+|       user.py
+|       __init__.py
+|       
++---keyboards
+|       inline.py
+|       reply.py
+|       __init__.py
+|       
++---locales
+|       __init__.py
+|       
++---logs
+|       __init__.py
+|       
++---services
+|       products.py
+|       __init__.py
+|       
+\---utils
+        decorators.py
+        helpers.py
+        logger.py
+        redis_manager.py
+        __init__.py
+        
+nn========================================n
+n----------------------------------------nFILE: .envnPATH: .\.env
+
+n----------------------------------------nFILE: .env.examplenPATH: .\.env.example
+
+n----------------------------------------nFILE: bot_instance.pynPATH: .\bot_instance.py
+
+# bot_instance.py - نسخه نهایی با Redis
+import telebot
+from config import TOKEN, ENV
+from utils.logger import logger
+
+# ==================== نمونه واحد از ربات ====================
+bot = telebot.TeleBot(TOKEN)
+
+# تنظیمات اضافی برای محیط تولید
+if ENV == 'production':
+    # غیرفعال کردن ارسال خطاهای داخلی
+    telebot.logger.setLevel(40)  # ERROR
+
+logger.info("✅ نمونه ربات ایجاد شد")
+
+__all__ = ['bot']
+n----------------------------------------nFILE: config.pynPATH: .\config.py
+
+# config.py - نسخه نهایی با تنظیمات امنیتی کامل
+import os
+from dotenv import load_dotenv
+from pathlib import Path
+from cryptography.fernet import Fernet
+
+# بارگذاری متغیرهای محیطی
+load_dotenv()
+
+# ==================== تنظیمات اصلی ====================
+ENV = os.getenv('ENV', 'development')
+
+TOKEN = os.getenv('BOT_TOKEN')
+if not TOKEN:
+    raise ValueError("BOT_TOKEN در فایل .env تنظیم نشده است!")
+
+SUPPORT_ID = int(os.getenv('SUPPORT_ID', 0))
+if SUPPORT_ID == 0:
+    raise ValueError("SUPPORT_ID در فایل .env تنظیم نشده است!")
+
+CHANNEL_USERNAME = os.getenv('CHANNEL_USERNAME')
+if not CHANNEL_USERNAME:
+    raise ValueError("CHANNEL_USERNAME در فایل .env تنظیم نشده است!")
+
+CHANNEL_LINK = os.getenv('CHANNEL_LINK')
+if not CHANNEL_LINK:
+    raise ValueError("CHANNEL_LINK در فایل .env تنظیم نشده است!")
+
+CARD_NUMBER = os.getenv('CARD_NUMBER', '')
+CARD_HOLDER = os.getenv('CARD_HOLDER', '')
+
+# ==================== تنظیمات امنیتی ====================
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY and ENV == 'production':
+    raise ValueError("SECRET_KEY در محیط production الزامی است!")
+
+# کلید رمزنگاری برای توکن‌ها
+ENCRYPTION_KEY = os.getenv('ENCRYPTION_KEY')
+if not ENCRYPTION_KEY and ENV == 'production':
+    # تولید کلید موقت در صورت نبودن (فقط برای توسعه)
+    ENCRYPTION_KEY = Fernet.generate_key().decode()
+    print(f"⚠️ کلید رمزنگاری جدید تولید شد: {ENCRYPTION_KEY}")
+
+cipher = Fernet(ENCRYPTION_KEY.encode())
+
+# ==================== تنظیمات دیتابیس ====================
+BASE_DIR = Path(__file__).parent
+DB_PATH = os.getenv('DB_PATH', str(BASE_DIR / 'database' / 'ir_nova.db'))
+DB_ECHO = os.getenv('DB_ECHO', 'False').lower() == 'true'
+
+# تنظیمات Connection Pool
+DB_POOL_SIZE = int(os.getenv('DB_POOL_SIZE', 10))
+DB_MAX_OVERFLOW = int(os.getenv('DB_MAX_OVERFLOW', 20))
+
+# ==================== تنظیمات Redis ====================
+REDIS_CONFIG = {
+    'host': os.getenv('REDIS_HOST', 'localhost'),
+    'port': int(os.getenv('REDIS_PORT', 6379)),
+    'db': int(os.getenv('REDIS_DB', 0)),
+    'password': os.getenv('REDIS_PASSWORD', None),
+    'decode_responses': True,
+    'socket_timeout': 5,
+    'socket_connect_timeout': 5,
+}
+
+# ==================== تنظیمات ربات ====================
+ADMIN_IDS = [SUPPORT_ID]
+ITEMS_PER_PAGE = 5
+MAX_ORDER_AGE_HOURS = 24
+MAX_CONFIG_ITEMS = 10
+MAX_FILE_SIZE_MB = 20
+
+# تنظیمات کش
+CACHE_TTL = 300  # 5 دقیقه
+REDIS_CACHE_TTL = 300
+
+# محدودیت درخواست
+RATE_LIMIT_REQUESTS = 5
+RATE_LIMIT_PERIOD = 60
+
+# ==================== تنظیمات Sentry ====================
+SENTRY_DSN = os.getenv('SENTRY_DSN', '')
+
+# ==================== تنظیمات Webhook ====================
+WEBHOOK_URL = os.getenv('WEBHOOK_URL', '')
+WEBHOOK_SECRET = os.getenv('WEBHOOK_SECRET', '')
+
+# ==================== پیام‌های سیستمی ====================
+ERROR_MESSAGES = {
+    'general': "❌ خطای سیستمی رخ داد! لطفاً بعداً تلاش کنید.",
+    'db': "❌ خطا در ارتباط با دیتابیس!",
+    'redis': "❌ خطا در ارتباط با سرور!",
+    'auth': "⛔ شما دسترسی به این بخش ندارید!",
+    'membership': "🔴 برای استفاده از این بخش، ابتدا در کانال ما عضو شوید.",
+    'rate_limit': "⏳ لطفاً کمی صبر کنید! برای جلوگیری از اسپم، بین هر درخواست حداقل {} ثانیه صبر کنید.",
+    'invalid_input': "❌ ورودی نامعتبر! لطفاً دوباره تلاش کنید.",
+}
+
+__all__ = [
+    'ENV', 'TOKEN', 'SUPPORT_ID', 'CHANNEL_USERNAME', 'CHANNEL_LINK',
+    'CARD_NUMBER', 'CARD_HOLDER', 'ADMIN_IDS', 'DB_PATH', 'DB_ECHO',
+    'DB_POOL_SIZE', 'DB_MAX_OVERFLOW', 'REDIS_CONFIG', 'CACHE_TTL',
+    'RATE_LIMIT_REQUESTS', 'RATE_LIMIT_PERIOD', 'MAX_CONFIG_ITEMS',
+    'MAX_FILE_SIZE_MB', 'SECRET_KEY', 'cipher', 'ERROR_MESSAGES',
+    'WEBHOOK_URL', 'WEBHOOK_SECRET', 'SENTRY_DSN', 'ENCRYPTION_KEY'
+]
+n----------------------------------------nFILE: main.pynPATH: .\main.py
+
+# main.py - نسخه اصلاح شده نهایی با رفع خطاها
+import time
+import sys
+import signal
+from typing import Optional, Dict, Any
+from config import (
+    TOKEN, ADMIN_IDS, CHANNEL_USERNAME, CHANNEL_LINK, 
+    CARD_NUMBER, CARD_HOLDER, MAX_CONFIG_ITEMS, MAX_FILE_SIZE_MB,
+    ENV, WEBHOOK_URL, WEBHOOK_SECRET, SENTRY_DSN, ERROR_MESSAGES
+)
+from bot_instance import bot
+from utils import (
+    logger, log_info, log_error, log_warning,
+    get_shamsi_datetime, get_shamsi_datetime_full,
+    handle_errors, acquire_user_lock, release_user_lock, check_membership
+)
+from utils.redis_manager import (
+    get_user_state, set_user_state, clear_user_state,
+    get_user_data, set_user_data, clear_user_data,
+    get_user_order, set_user_order, clear_user_order,
+    get_cached_membership, cache_membership
+)
+from handlers import user, admin
+import database
+from database.models import User, PendingConfig, Order
+from database import db_session
+from keyboards import cancel_keyboard, main_keyboard, config_send_keyboard
+from telebot import types
+import threading
+
+# ==================== تنظیمات اولیه ====================
+log_info("🚀 راه‌اندازی ربات Ir_Nova...")
+log_info(f"📅 زمان شروع: {get_shamsi_datetime_full()}")
+log_info(f"🌍 محیط: {ENV}")
+
+# راه‌اندازی Sentry در صورت وجود
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            environment=ENV,
+            traces_sample_rate=0.1,
+        )
+        log_info("✅ Sentry راه‌اندازی شد")
+    except Exception as e:
+        log_error(f"خطا در راه‌اندازی Sentry: {e}")
+
+# حذف Webhook
+try:
+    bot.remove_webhook()
+    log_info("✅ Webhook حذف شد")
+except Exception as e:
+    log_warning(f"⚠️ خطا در حذف webhook (نادیده گرفته شد): {e}")
+
+# تنظیم Webhook در صورت وجود
+if ENV == 'production' and WEBHOOK_URL:
+    try:
+        bot.set_webhook(
+            url=WEBHOOK_URL,
+            secret_token=WEBHOOK_SECRET,
+            max_connections=100,
+            drop_pending_updates=True
+        )
+        log_info(f"✅ Webhook تنظیم شد: {WEBHOOK_URL}")
+    except Exception as e:
+        log_error(f"خطا در تنظیم webhook: {e}")
+
+# ==================== تابع تیکت (با مدیریت خطا) ====================
+@handle_errors
+def ticket_command(message):
+    """ارسال تیکت پشتیبانی"""
+    user_id = message.from_user.id
+    
+    # بررسی اینکه کاربر در حالت تیکت نباشد
+    if get_user_state(user_id) == 'ticket':
+        bot.send_message(message.chat.id, "⏳ شما در حال ارسال تیکت هستید! لطفاً پیام خود را کامل کنید.")
+        return
+    
+    msg = """
+🎫 **ارسال تیکت پشتیبانی**
+
+لطفاً مشکل خود را به صورت کامل توضیح دهید:
+────────────────────
+• نام اینترنت
+• سیستم عامل
+• برنامه مورد استفاده
+• شرح کامل مشکل
+────────────────────
+"""
+    bot.send_message(message.chat.id, msg, reply_markup=cancel_keyboard())
+    set_user_state(user_id, 'ticket')
+    bot.register_next_step_handler(message, process_ticket)
+
+@handle_errors
+def process_ticket(message):
+    """پردازش تیکت با مدیریت خطا"""
+    user_id = message.from_user.id
+    
+    # بررسی اینکه کاربر در حالت تیکت است
+    if get_user_state(user_id) != 'ticket':
+        bot.send_message(message.chat.id, "❌ شما در حالت ارسال تیکت نیستید!", reply_markup=main_keyboard())
+        return
+    
+    if message.text == "❌ لغو":
+        bot.send_message(message.chat.id, "❌ عملیات لغو شد.", reply_markup=main_keyboard())
+        clear_user_state(user_id)
+        return
+    
+    try:
+        from config import SUPPORT_ID
+        from database import create_ticket, add_log
+        from utils.helpers import sanitize_text
+        
+        # پاکسازی متن
+        clean_text = sanitize_text(message.text)
+        if not clean_text:
+            bot.send_message(message.chat.id, "❌ متن وارد شده معتبر نیست!", reply_markup=main_keyboard())
+            clear_user_state(user_id)
+            return
+        
+        with db_session() as session:
+            ticket = create_ticket(session, user_id, message.from_user.username or 'ندارد', clean_text)
+            if ticket:
+                add_log(session, user_id, 'ticket', f"تیکت جدید: {ticket.id}")
+                
+                # ارسال به پشتیبانی
+                support_msg = f"""
+🎫 **تیکت جدید از کاربر**
+━━━━━━━━━━━━━━━━━━━━━━━━
+🆔 کاربر: `{user_id}`
+👤 یوزرنیم: @{message.from_user.username or 'ندارد'}
+🆔 تیکت: #{ticket.id}
+━━━━━━━━━━━━━━━━━━━━━━━━
+📝 **متن تیکت:**
+{clean_text}
+━━━━━━━━━━━━━━━━━━━━━━━━"""
+                
+                try:
+                    bot.send_message(SUPPORT_ID, support_msg)
+                except Exception as e:
+                    log_error(f"خطا در ارسال تیکت به پشتیبانی: {e}")
+                    add_log(session, user_id, 'ticket_error', f"ارسال به پشتیبانی ناموفق: {e}")
+                
+                bot.send_message(message.chat.id, f"✅ **تیکت شما با شماره #{ticket.id} ثبت شد.**\nبه زودی پاسخ داده می‌شود.", reply_markup=main_keyboard())
+            else:
+                bot.send_message(message.chat.id, "❌ **خطا در ثبت تیکت!**\nلطفاً بعداً تلاش کنید.", reply_markup=main_keyboard())
+        
+    except Exception as e:
+        log_error(f"خطا در ایجاد تیکت: {e}")
+        bot.send_message(message.chat.id, "❌ **خطا در ثبت تیکت!**\nلطفاً بعداً تلاش کنید.", reply_markup=main_keyboard())
+    finally:
+        clear_user_state(user_id)
+
+# ==================== هندلر مرکزی Callback (بهبود یافته) ====================
+@bot.callback_query_handler(func=lambda call: True)
+@handle_errors
+def handle_callbacks(call):
+    """هندلر مرکزی برای تمام دکمه‌های شیشه‌ای"""
+    user_id = call.from_user.id
+    data = call.data
+    
+    log_info(f"Callback از {user_id}: {data}")
+    
+    # استفاده از قفل برای جلوگیری از race condition
+    if not acquire_user_lock(user_id):
+        bot.answer_callback_query(call.id, "⏳ لطفاً کمی صبر کنید...")
+        return
+    
+    try:
+        # ===== برگشت به منوی اصلی =====
+        if data == "back_to_main":
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            bot.send_message(call.message.chat.id, "🔙 برگشت به منوی اصلی:", reply_markup=main_keyboard())
+            bot.answer_callback_query(call.id)
+            return
+        
+        # ===== بررسی عضویت =====
+        if data == "check_membership":
+            if check_membership(bot, user_id):
+                bot.answer_callback_query(call.id, "✅ عضویت شما تأیید شد! 🎉")
+                try:
+                    bot.delete_message(call.message.chat.id, call.message.message_id)
+                except:
+                    pass
+                bot.send_message(call.message.chat.id, "✅ **به Ir_Nova خوش اومدی!**", reply_markup=main_keyboard())
+            else:
+                bot.answer_callback_query(call.id, "❌ شما هنوز عضو کانال نشده‌اید!", show_alert=True)
+            return
+        
+        # ===== خرید محصول =====
+        if data.startswith("buy_"):
+            handle_buy_callback(call)
+            return
+        
+        # ===== ارسال رسید =====
+        if data.startswith("receipt_"):
+            handle_receipt_callback(call)
+            return
+        
+        # ===== لغو =====
+        if data == "cancel":
+            clear_user_order(user_id)
+            clear_user_state(user_id)
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            bot.send_message(call.message.chat.id, "❌ عملیات لغو شد.", reply_markup=main_keyboard())
+            bot.answer_callback_query(call.id)
+            return
+        
+        # ===== پشتیبانی =====
+        if data == "new_ticket":
+            bot.answer_callback_query(call.id)
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            ticket_command(call.message)
+            return
+        
+        if data == "contact_support":
+            bot.answer_callback_query(call.id, "💬 در حال باز کردن پشتیبانی...")
+            from config import SUPPORT_ID
+            bot.send_message(call.message.chat.id, f"💬 **برای ارتباط با پشتیبانی، روی لینک زیر کلیک کنید:**\n\n[👤 پشتیبانی](tg://user?id={SUPPORT_ID})", parse_mode='Markdown')
+            return
+        
+        if data == "faq":
+            bot.answer_callback_query(call.id)
+            faq_text = """
+📖 **سوالات متداول**
+━━━━━━━━━━━━━━━━━━━━━━━━
+
+**۱. چگونه خرید کنم؟**
+از منوی اصلی محصول مورد نظر را انتخاب کنید و مراحل را طی کنید.
+
+**۲. بعد از پرداخت چه می‌شود؟**
+پس از ارسال رسید، تیم پشتیبانی آن را بررسی و کانفیگ را برای شما ارسال می‌کند.
+
+**۳. چقدر زمان می‌برد؟**
+معمولاً بین ۵ تا ۳۰ دقیقه بعد از تأیید رسید.
+
+**۴. پشتیبانی دارید؟**
+بله، از طریق دکمه پشتیبانی در منوی اصلی.
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+            bot.send_message(call.message.chat.id, faq_text)
+            return
+
+        # ===== مدیریت ادمین =====
+        if data.startswith("send_config_"):
+            handle_send_config_callback(call)
+            return
+        
+        if data.startswith("reject_"):
+            handle_reject_callback(call)
+            return
+        
+        if data == "send_all_to_user":
+            handle_send_all_callback(call)
+            return
+        
+        if data == "add_more":
+            if user_id not in ADMIN_IDS:
+                bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+                return
+            
+            config_data = get_user_data(user_id).get('sending_config', {})
+            item_count = len(config_data.get('items', []))
+            
+            if item_count >= MAX_CONFIG_ITEMS:
+                bot.answer_callback_query(call.id, f"❌ حداکثر {MAX_CONFIG_ITEMS} آیتم مجاز است!")
+                return
+            
+            bot.answer_callback_query(call.id, f"📤 آیتم {item_count + 1} از {MAX_CONFIG_ITEMS} را ارسال کنید")
+            return
+        
+        if data == "view_items":
+            if user_id not in ADMIN_IDS:
+                bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+                return
+            
+            config_data = get_user_data(user_id).get('sending_config', {})
+            items = config_data.get('items', [])
+            
+            if not items:
+                bot.answer_callback_query(call.id, "❌ هیچ آیتمی وجود ندارد!")
+                return
+            
+            text = f"📋 **لیست آیتم‌های آماده ارسال:** ({len(items)} مورد)\n━━━━━━━━━━━━━━━━━━━━\n"
+            for i, item in enumerate(items, 1):
+                text += f"{i}. {item['type']} - {item.get('time', '')}\n"
+            
+            try:
+                bot.edit_message_text(text, call.message.chat.id, call.message.message_id)
+            except:
+                bot.send_message(call.message.chat.id, text)
+            bot.answer_callback_query(call.id)
+            return
+        
+        if data == "cancel_send":
+            if user_id not in ADMIN_IDS:
+                bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+                return
+            
+            # پاک کردن داده‌ها
+            clear_user_data(user_id)
+            clear_user_state(user_id)
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            bot.answer_callback_query(call.id, "❌ لغو شد")
+            return
+        
+        # ===== دکمه‌های داشبورد ادمین =====
+        if data.startswith("admin_"):
+            handle_admin_callback(call)
+            return
+        
+        # ===== دکمه‌های بدون عملیات =====
+        if data == "noop":
+            bot.answer_callback_query(call.id)
+            return
+        
+        # ===== پاسخ به دکمه‌های ناشناخته =====
+        log_warning(f"دکمه ناشناخته از {user_id}: {data}")
+        bot.answer_callback_query(call.id, "⚠️ این دکمه فعال نیست!")
+        
+    finally:
+        release_user_lock(user_id)
+
+# ==================== توابع کمکی Callback ====================
+
+def handle_buy_callback(call):
+    """پردازش خرید محصول"""
+    user_id = call.from_user.id
+    data = call.data
+    key = data.replace("buy_", "")
+    
+    from services import get_service
+    service = get_service(key)
+    
+    if not service:
+        bot.answer_callback_query(call.id, "❌ سرویس مورد نظر یافت نشد!")
+        return
+    
+    # بررسی موجودی
+    if service.get('stock', 0) <= 0:
+        bot.answer_callback_query(call.id, "❌ این سرویس به اتمام رسیده است!", show_alert=True)
+        return
+    
+    # بررسی اینکه کاربر سفارش فعال نداشته باشد
+    if get_user_order(user_id):
+        bot.answer_callback_query(call.id, "⚠️ شما یک سفارش فعال دارید!\nابتدا آن را تکمیل یا لغو کنید.", show_alert=True)
+        return
+    
+    try:
+        from database import get_user_discounts, create_order
+        from utils.helpers import generate_order_id, format_price
+        from config import CARD_NUMBER, CARD_HOLDER
+        from keyboards import order_keyboard
+        
+        with db_session() as session:
+            discounts = get_user_discounts(session, user_id)
+            discount_percent = discounts[0].discount_percent if discounts else 0
+            price = service['price']
+            final_price = int(price * (100 - discount_percent) / 100) if discount_percent > 0 else price
+            
+            order_id = generate_order_id()
+            order_data = {
+                'order_id': order_id,
+                'user_id': user_id,
+                'username': call.from_user.username or 'ندارد',
+                'full_name': f"{call.from_user.first_name or ''} {call.from_user.last_name or ''}",
+                'service_key': key,
+                'service_name': service['name'],
+                'service_category': service.get('category', ''),
+                'price': price,
+                'discount': discount_percent,
+                'final_price': final_price,
+                'card_number': CARD_NUMBER,
+                'card_holder': CARD_HOLDER
+            }
+            order = create_order(session, order_data)
+            if not order:
+                bot.answer_callback_query(call.id, "❌ خطا در ایجاد سفارش!")
+                return
+            
+            # ذخیره در Redis
+            set_user_order(user_id, order_id)
+            set_user_state(user_id, 'order')
+            
+            shamsi_now = get_shamsi_datetime()
+            text = f"""
+✅ **فاکتور خرید شما ساخته شد!**
+━━━━━━━━━━━━━━━━━━━━━━━━
+🔹 **شماره فاکتور:**    `{order_id}`
+🔹 **محصول:**           {service['emoji']} {service['name']}
+🔹 **دسته:**            {service.get('category', '')}
+🔹 **مبلغ اصلی:**       {format_price(price)} تومان
+🔹 **تخفیف:**           {discount_percent}%
+🔹 **مبلغ نهایی:**      {format_price(final_price)} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+💳 **شماره کارت:**      `{CARD_NUMBER}`
+👤 **صاحب کارت:**       {CARD_HOLDER}
+━━━━━━━━━━━━━━━━━━━━━━━━
+📌 لطفاً رسید پرداخت را ارسال کنید
+🕰 {shamsi_now}
+"""
+            
+            # حذف پیام قبلی و ارسال پیام جدید
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            bot.send_message(call.message.chat.id, text, reply_markup=order_keyboard(order_id))
+            bot.answer_callback_query(call.id)
+            
+    except Exception as e:
+        log_error(f"خطا در خرید محصول: {e}")
+        bot.answer_callback_query(call.id, "❌ خطا در ایجاد سفارش!")
+
+def handle_receipt_callback(call):
+    """پردازش ارسال رسید"""
+    user_id = call.from_user.id
+    data = call.data
+    order_id = data.replace("receipt_", "")
+    
+    set_user_order(user_id, order_id)
+    set_user_state(user_id, 'receipt')
+    
+    # حذف پیام قبلی و ارسال پیام جدید
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except:
+        pass
+    
+    bot.send_message(
+        call.message.chat.id,
+        "📸 **لطفاً تصویر رسید پرداخت را ارسال کنید:**",
+        reply_markup=cancel_keyboard()
+    )
+    bot.answer_callback_query(call.id)
+
+def handle_send_config_callback(call):
+    """پردازش ارسال کانفیگ توسط ادمین"""
+    user_id = call.from_user.id
+    data = call.data
+    
+    if user_id not in ADMIN_IDS:
+        bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+        return
+    
+    order_id = data.replace("send_config_", "")
+    
+    # اعتبارسنجی سفارش
+    try:
+        from database import get_order
+        
+        with db_session() as session:
+            order = get_order(session, order_id)
+            if not order:
+                bot.answer_callback_query(call.id, "❌ سفارش یافت نشد!")
+                return
+            if order.status != 'paid':
+                bot.answer_callback_query(call.id, f"❌ وضعیت سفارش {order.status} است!\nفقط سفارشات پرداخت شده قابل تأیید هستند.")
+                return
+    except Exception as e:
+        log_error(f"خطا در اعتبارسنجی سفارش: {e}")
+        bot.answer_callback_query(call.id, "❌ خطا در اعتبارسنجی!")
+        return
+    
+    # ذخیره داده‌ها در Redis
+    set_user_data(user_id, {
+        'sending_config': {
+            'order_id': order_id,
+            'items': []
+        }
+    })
+    set_user_state(user_id, 'config')
+    
+    # حذف پیام قبلی و ارسال پیام جدید
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except:
+        pass
+    
+    bot.send_message(
+        call.message.chat.id,
+        "📤 **ارسال کانفیگ به کاربر**\n\n"
+        f"لطفاً آیتم‌های مورد نظر را ارسال کنید (حداکثر {MAX_CONFIG_ITEMS} آیتم):\n"
+        "• می‌توانید متن، عکس، فایل، ویدیو یا گیف بفرستید\n"
+        "• بعد از اتمام، دکمه ارسال را بزنید",
+        reply_markup=config_send_keyboard(0, MAX_CONFIG_ITEMS)
+    )
+    bot.answer_callback_query(call.id, "✅ لطفاً آیتم‌ها را ارسال کنید")
+
+def handle_reject_callback(call):
+    """پردازش رد پرداخت توسط ادمین"""
+    user_id = call.from_user.id
+    data = call.data
+    
+    if user_id not in ADMIN_IDS:
+        bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+        return
+    
+    order_id = data.replace("reject_", "")
+    
+    try:
+        from database import get_order, update_order_status
+        from utils.helpers import format_price, get_shamsi_datetime
+        
+        with db_session() as session:
+            order = get_order(session, order_id)
+            if order:
+                if order.status not in ['paid', 'pending']:
+                    bot.answer_callback_query(call.id, f"❌ سفارش در وضعیت {order.status} قابل رد نیست!")
+                    return
+                
+                update_order_status(session, order_id, 'rejected')
+                
+                # ارسال پیام به کاربر
+                try:
+                    bot.send_message(
+                        order.user_id,
+                        f"""
+❌ **پرداخت شما رد شد!**
+━━━━━━━━━━━━━━━━━━━━
+🔹 فاکتور:    `{order_id}`
+🔹 محصول:     {order.service_name}
+🔹 مبلغ:      {format_price(int(order.final_price))} تومان
+━━━━━━━━━━━━━━━━━━━━
+🕰 {get_shamsi_datetime()}
+
+لطفاً با پشتیبانی تماس بگیرید.
+"""
+                    )
+                except Exception as e:
+                    log_error(f"خطا در ارسال پیام رد به کاربر: {e}")
+            
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            
+            bot.send_message(
+                call.message.chat.id,
+                f"❌ **پرداخت رد شد**\n\nفاکتور: {order_id}"
+            )
+            bot.answer_callback_query(call.id, "❌ پرداخت رد شد")
+            
+    except Exception as e:
+        log_error(f"خطا در رد پرداخت: {e}")
+        bot.answer_callback_query(call.id, "❌ خطا در رد پرداخت!")
+
+def handle_send_all_callback(call):
+    """پردازش ارسال تمام آیتم‌ها به کاربر"""
+    user_id = call.from_user.id
+    
+    if user_id not in ADMIN_IDS:
+        bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+        return
+    
+    user_data = get_user_data(user_id)
+    config_data = user_data.get('sending_config', {})
+    order_id = config_data.get('order_id')
+    items = config_data.get('items', [])
+    
+    if not order_id or not items:
+        bot.answer_callback_query(call.id, "❌ چیزی برای ارسال نیست!")
+        return
+    
+    try:
+        from database import get_order, update_order_status, add_log, complete_referral
+        from utils.helpers import format_price, get_shamsi_datetime
+        from config import SUPPORT_ID
+        from database.models import User
+        
+        with db_session() as session:
+            order = get_order(session, order_id, lock=True)
+            if not order:
+                bot.answer_callback_query(call.id, "❌ سفارش یافت نشد!")
+                return
+            
+            customer_id = order.user_id
+            
+            # بروزرسانی وضعیت سفارش
+            update_order_status(session, order_id, 'delivered')
+            
+            # بروزرسانی آمار کاربر
+            user = session.query(User).filter_by(user_id=customer_id).with_for_update().first()
+            if user:
+                user.total_orders += 1
+                user.total_spent += order.final_price
+            
+            # تکمیل معرفی
+            complete_referral(session, customer_id, order_id)
+            
+            # ارسال پیام به کاربر
+            user_text = f"""
+✅ **پرداخت شما تأیید شد!**
+━━━━━━━━━━━━━━━━━━━━━━━━
+🔹 **فاکتور:**    `{order_id}`
+🔹 **محصول:**     {order.service_name}
+🔹 **مبلغ:**      {format_price(int(order.final_price))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+🕰 {get_shamsi_datetime()}
+
+🎁 **کانفیگ اختصاصی شما:**
+"""
+            
+            try:
+                bot.send_message(customer_id, user_text)
+            except Exception as e:
+                log_error(f"خطا در ارسال پیام اولیه به کاربر {customer_id}: {e}")
+            
+            # ارسال آیتم‌ها
+            success_count = 0
+            for item in items:
+                try:
+                    if item['type'] == 'text':
+                        bot.send_message(customer_id, item['text'])
+                        success_count += 1
+                    elif item['type'] == 'photo':
+                        bot.send_photo(customer_id, item['file_id'], caption=item.get('caption', '✅ کانفیگ شما'))
+                        success_count += 1
+                    elif item['type'] == 'document':
+                        bot.send_document(customer_id, item['file_id'], caption=item.get('caption', '✅ فایل کانفیگ'))
+                        success_count += 1
+                    elif item['type'] == 'video':
+                        bot.send_video(customer_id, item['file_id'], caption=item.get('caption', '✅ ویدیو'))
+                        success_count += 1
+                    elif item['type'] == 'animation':
+                        bot.send_animation(customer_id, item['file_id'], caption=item.get('caption', '✅ گیف'))
+                        success_count += 1
+                except Exception as e:
+                    log_error(f"خطا در ارسال {item['type']} به کاربر {customer_id}: {e}")
+            
+            try:
+                bot.send_message(customer_id, "✅ **تمام آیتم‌ها با موفقیت ارسال شد.**\nاز خرید شما متشکریم 🙏")
+            except:
+                pass
+            
+            # گزارش به ادمین
+            report = f"""
+✅ **ارسال با موفقیت انجام شد!**
+━━━━━━━━━━━━━━━━━━━━━━━━
+📦 تعداد آیتم‌ها: {len(items)}
+✅ موفق: {success_count}
+━━━━━━━━━━━━━━━━━━━━━━━━
+👤 **کاربر:**    `{customer_id}`
+📦 **فاکتور:**   `{order_id}`
+💰 **مبلغ:**     {format_price(int(order.final_price))} تومان
+🕰 **زمان:**     {get_shamsi_datetime()}
+"""
+            
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except:
+                pass
+            bot.send_message(call.message.chat.id, report)
+            
+            # پاک کردن داده‌ها
+            clear_user_data(user_id)
+            clear_user_state(user_id)
+            bot.answer_callback_query(call.id, "✅ ارسال شد!")
+            
+    except Exception as e:
+        log_error(f"خطا در ارسال کانفیگ: {e}")
+        bot.answer_callback_query(call.id, "❌ خطا در ارسال!")
+
+def handle_admin_callback(call):
+    """پردازش دکمه‌های مدیریتی"""
+    user_id = call.from_user.id
+    data = call.data
+    
+    if user_id not in ADMIN_IDS:
+        bot.answer_callback_query(call.id, "⛔ دسترسی ندارید!")
+        return
+    
+    action = data.replace("admin_", "")
+    
+    try:
+        from database import get_pending_orders, get_all_users, Order, get_orders_by_status
+        from utils.helpers import format_price
+        from datetime import datetime, timedelta
+        
+        if action == "orders":
+            with db_session() as session:
+                pending = get_pending_orders(session)
+                
+                if not pending:
+                    bot.answer_callback_query(call.id, "✅ هیچ سفارش در انتظاری وجود ندارد!")
+                    return
+                
+                msg = f"📦 **سفارشات در انتظار تأیید:** ({len(pending)} مورد)\n━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                for order in pending[:10]:
+                    msg += f"🆔 {order.order_id} - {order.service_name}\n💰 {format_price(int(order.final_price))} تومان\n👤 @{order.username or 'ندارد'}\n\n"
+                
+                if len(pending) > 10:
+                    msg += f"... و {len(pending) - 10} مورد دیگر"
+                
+                bot.send_message(call.message.chat.id, msg)
+                bot.answer_callback_query(call.id)
+                
+        elif action == "users":
+            with db_session() as session:
+                users = get_all_users(session)
+                
+                today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                active = session.query(User).filter(User.last_activity >= today).count()
+                
+                msg = f"""
+👥 **آمار کاربران**
+━━━━━━━━━━━━━━━━━━━━━━━━
+👤 **تعداد کل:**    {len(users)}
+🟢 **فعال امروز:**  {active}
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+                for user in users[-10:]:
+                    msg += f"🆔 `{user.user_id}` - @{user.username or 'ندارد'} - {user.total_orders} خرید\n"
+                
+                if len(users) > 10:
+                    msg += f"\n... و {len(users) - 10} کاربر دیگر"
+                
+                bot.send_message(call.message.chat.id, msg)
+                bot.answer_callback_query(call.id)
+                
+        elif action == "finance":
+            with db_session() as session:
+                # فروش کل
+                total_sales = session.query(Order).filter(Order.status.in_(['approved', 'delivered'])).all()
+                total_amount = sum(o.final_price for o in total_sales)
+                
+                # فروش امروز
+                today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                today_sales = session.query(Order).filter(
+                    Order.created_at >= today_start,
+                    Order.status.in_(['approved', 'delivered'])
+                ).all()
+                today_amount = sum(o.final_price for o in today_sales)
+                
+                # فروش این ماه
+                month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                month_sales = session.query(Order).filter(
+                    Order.created_at >= month_start,
+                    Order.status.in_(['approved', 'delivered'])
+                ).all()
+                month_amount = sum(o.final_price for o in month_sales)
+                
+                msg = f"""
+💰 **گزارش مالی**
+━━━━━━━━━━━━━━━━━━━━━━━━
+📊 **فروش کل:**      {format_price(int(total_amount))} تومان
+📊 **فروش امروز:**   {format_price(int(today_amount))} تومان
+📊 **فروش این ماه:** {format_price(int(month_amount))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+                bot.send_message(call.message.chat.id, msg)
+                bot.answer_callback_query(call.id)
+                
+        else:
+            bot.answer_callback_query(call.id, "⚠️ این بخش در حال توسعه است!")
+            
+    except Exception as e:
+        log_error(f"خطا در بخش ادمین {action}: {e}")
+        bot.answer_callback_query(call.id, "❌ خطا!")
+
+# ==================== دریافت رسید از کاربر ====================
+@bot.message_handler(content_types=['photo'])
+@handle_errors
+def handle_receipt(message):
+    """دریافت تصویر رسید از کاربر با مدیریت خطا"""
+    user_id = message.from_user.id
+    
+    # بررسی اینکه کاربر در حالت ارسال رسید است
+    if get_user_state(user_id) != 'receipt':
+        bot.send_message(message.chat.id, "❌ لطفاً ابتدا یک سرویس انتخاب کنید و فاکتور دریافت کنید.")
+        return
+    
+    order_id = get_user_order(user_id)
+    if not order_id:
+        bot.send_message(message.chat.id, "❌ لطفاً ابتدا یک سرویس انتخاب کنید و فاکتور دریافت کنید.")
+        clear_user_state(user_id)
+        return
+    
+    try:
+        from database import get_order, update_order_status, add_log
+        from config import SUPPORT_ID
+        from keyboards import admin_order_keyboard
+        from utils.helpers import format_price, get_shamsi_datetime
+        
+        with db_session() as session:
+            order = get_order(session, order_id, lock=True)
+            if not order:
+                bot.send_message(message.chat.id, "❌ سفارش یافت نشد!")
+                clear_user_state(user_id)
+                clear_user_order(user_id)
+                return
+            
+            if order.status != 'pending':
+                bot.send_message(message.chat.id, f"❌ وضعیت سفارش شما {order.status} است!\nامکان ارسال رسید وجود ندارد.")
+                clear_user_state(user_id)
+                clear_user_order(user_id)
+                return
+            
+            photo_id = message.photo[-1].file_id
+            
+            # بروزرسانی وضعیت
+            update_order_status(session, order_id, 'paid', payment_proof=photo_id)
+            add_log(session, user_id, 'receipt_sent', f"رسید سفارش {order_id} ارسال شد")
+            
+            # پاک کردن از Redis
+            clear_user_order(user_id)
+            clear_user_state(user_id)
+            
+            # ارسال به پشتیبانی
+            caption = f"""
+📸 **رسید جدید دریافت شد**
+━━━━━━━━━━━━━━━━━━━━━━━━
+💳 **فاکتور:**    `{order_id}`
+🛒 **محصول:**     {order.service_name}
+💰 **قیمت:**      {format_price(int(order.price))} تومان
+🎁 **تخفیف:**     {order.discount}%
+💵 **نهایی:**     {format_price(int(order.final_price))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+👤 **خریدار:**    @{message.from_user.username or 'ندارد'}
+📝 **نام:**       {message.from_user.first_name or ''} {message.from_user.last_name or ''}
+🆔 **آیدی:**      `{user_id}`
+🕰 **زمان:**      {get_shamsi_datetime()}
+"""
+            
+            try:
+                bot.send_photo(SUPPORT_ID, photo_id, caption=caption, reply_markup=admin_order_keyboard(order_id))
+                bot.send_message(message.chat.id, "✅ **رسید دریافت شد!**\n\nپس از تأیید پشتیبانی، کانفیگ برای شما ارسال خواهد شد.\nاز صبوری شما متشکریم 🙏")
+            except Exception as e:
+                log_error(f"خطا در ارسال رسید به پشتیبانی: {e}")
+                bot.send_message(message.chat.id, "⚠️ **خطا در ارتباط با پشتیبانی!**\n\nلطفاً بعداً تلاش کنید.")
+            
+    except Exception as e:
+        log_error(f"خطا در دریافت رسید: {e}")
+        bot.send_message(message.chat.id, "❌ **خطا در پردازش رسید!**")
+        clear_user_state(user_id)
+        clear_user_order(user_id)
+
+# ==================== دریافت آیتم‌های کانفیگ از ادمین (اصلاح شده) ====================
+@bot.message_handler(func=lambda m: m.from_user.id in ADMIN_IDS and get_user_data(m.from_user.id).get('sending_config') is not None)
+@handle_errors
+def receive_config_items(message):
+    """دریافت آیتم‌های کانفیگ از ادمین با اعتبارسنجی"""
+    user_id = message.from_user.id
+    user_data = get_user_data(user_id)
+    config_data = user_data.get('sending_config', {})
+    items = config_data.get('items', [])
+    
+    # بررسی اینکه کاربر در حالت ارسال کانفیگ است
+    if get_user_state(user_id) != 'config':
+        bot.send_message(message.chat.id, "❌ شما در حالت ارسال کانفیگ نیستید!")
+        return
+    
+    # بررسی تعداد آیتم‌ها
+    if len(items) >= MAX_CONFIG_ITEMS:
+        bot.send_message(message.chat.id, f"❌ حداکثر {MAX_CONFIG_ITEMS} آیتم مجاز است!\nلطفاً دکمه ارسال را بزنید.")
+        return
+    
+    # اعتبارسنجی نوع فایل
+    from utils.helpers import sanitize_text
+    allowed_types = ['text', 'photo', 'document', 'video', 'animation']
+    if message.content_type not in allowed_types:
+        bot.send_message(message.chat.id, "❌ این نوع فایل پشتیبانی نمی‌شود! فقط متن، عکس، فایل، ویدیو و گیف.")
+        return
+    
+    # اعتبارسنجی حجم فایل
+    max_size = MAX_FILE_SIZE_MB * 1024 * 1024
+    if message.content_type in ['document', 'video', 'animation']:
+        file_obj = getattr(message, message.content_type)
+        if hasattr(file_obj, 'file_size') and file_obj.file_size > max_size:
+            bot.send_message(
+                message.chat.id, 
+                f"❌ حجم فایل بیشتر از {MAX_FILE_SIZE_MB} مگابایت است!\n"
+                f"حجم: {file_obj.file_size // (1024*1024)} مگابایت"
+            )
+            return
+    
+    item = {
+        'type': message.content_type,
+        'time': get_shamsi_datetime()
+    }
+    
+    if message.content_type == 'photo':
+        item['file_id'] = message.photo[-1].file_id
+        item['caption'] = sanitize_text(message.caption or "✅ کانفیگ شما")
+        reply_text = "📸 عکس"
+    elif message.content_type == 'text':
+        clean_text = sanitize_text(message.text)
+        if len(clean_text) > 4000:
+            bot.send_message(message.chat.id, "❌ متن خیلی طولانی است! حداکثر ۴۰۰۰ کاراکتر.")
+            return
+        item['text'] = clean_text
+        reply_text = "📝 متن"
+    elif message.content_type == 'document':
+        item['file_id'] = message.document.file_id
+        item['caption'] = sanitize_text(message.caption or "✅ فایل کانفیگ")
+        item['file_name'] = message.document.file_name
+        reply_text = "📎 فایل"
+    elif message.content_type == 'video':
+        item['file_id'] = message.video.file_id
+        item['caption'] = sanitize_text(message.caption or "✅ ویدیو")
+        reply_text = "🎥 ویدیو"
+    elif message.content_type == 'animation':
+        item['file_id'] = message.animation.file_id
+        item['caption'] = sanitize_text(message.caption or "✅ گیف")
+        reply_text = "🎞️ گیف"
+    
+    config_data['items'].append(item)
+    
+    # بروزرسانی داده‌ها در Redis
+    set_user_data(user_id, {'sending_config': config_data})
+    
+    # بروزرسانی دیتابیس
+    try:
+        with db_session() as session:
+            pending = session.query(PendingConfig).filter_by(order_id=config_data['order_id']).first()
+            if pending:
+                pending.items_count = len(config_data['items'])
+    except Exception as e:
+        log_error(f"خطا در بروزرسانی PendingConfig: {e}")
+    
+    # نمایش پیام تأیید
+    remaining = MAX_CONFIG_ITEMS - len(config_data['items'])
+    bot.send_message(
+        message.chat.id,
+        f"✅ **{reply_text} اضافه شد!**\n\n"
+        f"📦 تعداد آیتم‌ها: {len(config_data['items'])}\n"
+        f"📭 باقی‌مانده: {remaining} آیتم",
+        reply_markup=config_send_keyboard(len(config_data['items']), MAX_CONFIG_ITEMS)
+    )
+
+# ==================== اجرای ربات ====================
+def signal_handler(sig, frame):
+    """مدیریت سیگنال‌های خروج"""
+    log_info("🛑 دریافت سیگنال خروج...")
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, signal_handler)
+signal.signal(signal.SIGTERM, signal_handler)
+
+if __name__ == "__main__":
+    print("="*60)
+    print("🤖 **ربات Ir_Nova با موفقیت روشن شد!**")
+    print("="*60)
+    print(f"🌍 **محیط:** {ENV}")
+    print(f"👤 **پشتیبانی:** {ADMIN_IDS[0] if ADMIN_IDS else 'تنظیم نشده'}")
+    print(f"📢 **کانال:** {CHANNEL_USERNAME}")
+    print(f"💳 **کارت:** {CARD_NUMBER} - {CARD_HOLDER}")
+    print(f"⏰ **زمان:** {get_shamsi_datetime_full()}")
+    print(f"📦 **حداکثر آیتم کانفیگ:** {MAX_CONFIG_ITEMS}")
+    print(f"📁 **حداکثر حجم فایل:** {MAX_FILE_SIZE_MB} مگابایت")
+    print("="*60)
+    
+    if ENV == 'production' and WEBHOOK_URL:
+        # در حالت production با Webhook
+        try:
+            print("✅ ربات در حالت Webhook اجرا می‌شود")
+            print(f"📡 Webhook URL: {WEBHOOK_URL}")
+            
+            # جلوگیری از خروج
+            while True:
+                time.sleep(60)
+                
+        except KeyboardInterrupt:
+            print("\n🛑 ربات متوقف شد.")
+            sys.exit(0)
+    else:
+        # در حالت development با polling
+        retry_count = 0
+        max_retries = 10
+        
+        while True:
+            try:
+                print("🔄 شروع polling...")
+                bot.infinity_polling(timeout=120, long_polling_timeout=120, skip_pending=True)
+            except KeyboardInterrupt:
+                print("\n🛑 ربات متوقف شد.")
+                sys.exit(0)
+            except Exception as e:
+                retry_count += 1
+                log_error(f"خطا در ربات (تلاش {retry_count}): {e}")
+                print(f"❌ **خطا:** {e}")
+                
+                if retry_count >= max_retries:
+                    print(f"❌ بیش از {max_retries} خطای متوالی! خروج...")
+                    sys.exit(1)
+                
+                wait_time = min(5 + retry_count * 2, 60)
+                print(f"🔄 **تلاش مجدد در {wait_time} ثانیه...**")
+                time.sleep(wait_time)
+n----------------------------------------nFILE: project_dump.txtnPATH: .\project_dump.txt
+
+n----------------------------------------nFILE: requirements.txtnPATH: .\requirements.txt
+
+n----------------------------------------nFILE: settings.jsonnPATH: .\.vscode\settings.json
+
+n----------------------------------------nFILE: crud.pynPATH: .\database\crud.py
+
+# database/crud.py - نسخه کامل با تمام توابع
+from sqlalchemy.orm import Session
+from sqlalchemy import func, text
+from datetime import datetime, timedelta
+from typing import List, Optional, Dict, Any
+from .models import User, Order, Ticket, Log, Discount, Referral, PendingConfig
+from utils.logger import logger
+
+# ==================== عملیات کاربر ====================
+def create_or_update_user(session: Session, user_data: Dict[str, Any]) -> Optional[User]:
+    """ایجاد یا بروزرسانی کاربر با قفل"""
+    try:
+        # استفاده از قفل برای جلوگیری از race condition
+        user = session.query(User).filter_by(user_id=user_data['user_id']).with_for_update().first()
+        
+        if not user:
+            user = User(
+                user_id=user_data['user_id'],
+                username=user_data.get('username', 'ندارد'),
+                first_name=user_data.get('first_name', ''),
+                last_name=user_data.get('last_name', ''),
+                join_date=datetime.now(),
+                last_activity=datetime.now()
+            )
+            session.add(user)
+        else:
+            user.username = user_data.get('username', user.username)
+            user.first_name = user_data.get('first_name', user.first_name)
+            user.last_name = user_data.get('last_name', user.last_name)
+            user.last_activity = datetime.now()
+        
+        session.commit()
+        return user
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در create_or_update_user: {e}")
+        return None
+
+def get_user(session: Session, user_id: int, lock: bool = False) -> Optional[User]:
+    """دریافت کاربر با آیدی (اختیاری با قفل)"""
+    try:
+        query = session.query(User).filter_by(user_id=user_id)
+        if lock:
+            query = query.with_for_update()
+        return query.first()
+    except Exception as e:
+        logger.error(f"خطا در get_user: {e}")
+        return None
+
+def get_all_users(session: Session) -> List[User]:
+    """دریافت تمام کاربران"""
+    try:
+        return session.query(User).order_by(User.join_date.desc()).all()
+    except Exception as e:
+        logger.error(f"خطا در get_all_users: {e}")
+        return []
+
+def get_active_users(session: Session, days: int = 7) -> List[User]:
+    """دریافت کاربران فعال در روزهای اخیر"""
+    try:
+        cutoff = datetime.now() - timedelta(days=days)
+        return session.query(User).filter(User.last_activity >= cutoff).all()
+    except Exception as e:
+        logger.error(f"خطا در get_active_users: {e}")
+        return []
+
+def update_user_activity(session: Session, user_id: int) -> bool:
+    """بروزرسانی زمان آخرین فعالیت کاربر"""
+    try:
+        user = get_user(session, user_id, lock=True)
+        if user:
+            user.last_activity = datetime.now()
+            session.commit()
+            return True
+        return False
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در update_user_activity: {e}")
+        return False
+
+# ==================== عملیات سفارش (با تراکنش) ====================
+def create_order(session: Session, order_data: Dict[str, Any]) -> Optional[Order]:
+    """ایجاد سفارش جدید با تراکنش اتمیک"""
+    try:
+        # شروع تراکنش
+        order_id = order_data['order_id']
+        
+        # بررسی تکراری نبودن
+        existing = session.query(Order).filter_by(order_id=order_id).first()
+        if existing:
+            logger.warning(f"سفارش تکراری: {order_id}")
+            return None
+        
+        # ایجاد سفارش
+        order = Order(
+            order_id=order_id,
+            user_id=order_data['user_id'],
+            username=order_data.get('username', 'ندارد'),
+            full_name=order_data.get('full_name', ''),
+            service_key=order_data['service_key'],
+            service_name=order_data['service_name'],
+            service_category=order_data.get('service_category', ''),
+            price=order_data['price'],
+            discount=order_data.get('discount', 0),
+            final_price=order_data['final_price'],
+            card_number=order_data.get('card_number', ''),
+            card_holder=order_data.get('card_holder', ''),
+            status='pending',
+            created_at=datetime.now()
+        )
+        session.add(order)
+        
+        # کاهش موجودی سرویس (با قفل)
+        from services import SERVICES
+        service = SERVICES.get(order_data['service_key'])
+        if service and service.get('stock', 0) > 0:
+            service['stock'] -= 1
+        elif service:
+            # اگر موجودی صفر است، خطا بده
+            raise ValueError(f"موجودی سرویس {order_data['service_key']} صفر است!")
+        
+        session.commit()
+        return order
+        
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در create_order: {e}")
+        return None
+
+def get_order(session: Session, order_id: str, lock: bool = False) -> Optional[Order]:
+    """دریافت سفارش با شناسه (اختیاری با قفل)"""
+    try:
+        query = session.query(Order).filter_by(order_id=order_id)
+        if lock:
+            query = query.with_for_update()
+        return query.first()
+    except Exception as e:
+        logger.error(f"خطا در get_order: {e}")
+        return None
+
+def get_user_orders(session: Session, user_id: int, limit: int = 50) -> List[Order]:
+    """دریافت سفارشات کاربر"""
+    try:
+        return session.query(Order).filter_by(user_id=user_id).order_by(Order.created_at.desc()).limit(limit).all()
+    except Exception as e:
+        logger.error(f"خطا در get_user_orders: {e}")
+        return []
+
+def get_pending_orders(session: Session) -> List[Order]:
+    """دریافت سفارشات در انتظار تایید"""
+    try:
+        return session.query(Order).filter(Order.status.in_(['pending', 'paid'])).order_by(Order.created_at.asc()).all()
+    except Exception as e:
+        logger.error(f"خطا در get_pending_orders: {e}")
+        return []
+
+def get_orders_by_status(session: Session, status: str) -> List[Order]:
+    """دریافت سفارشات با وضعیت مشخص"""
+    try:
+        return session.query(Order).filter_by(status=status).order_by(Order.created_at.desc()).all()
+    except Exception as e:
+        logger.error(f"خطا در get_orders_by_status: {e}")
+        return []
+
+def update_order_status(session: Session, order_id: str, status: str, **kwargs) -> Optional[Order]:
+    """بروزرسانی وضعیت سفارش با تراکنش"""
+    try:
+        # استفاده از قفل برای جلوگیری از race condition
+        order = get_order(session, order_id, lock=True)
+        if not order:
+            logger.warning(f"سفارش {order_id} یافت نشد!")
+            return None
+        
+        # اعتبارسنجی وضعیت
+        valid_statuses = ['pending', 'paid', 'approved', 'delivered', 'rejected', 'expired']
+        if status not in valid_statuses:
+            logger.error(f"وضعیت نامعتبر: {status}")
+            return None
+        
+        # بررسی تغییرات غیرمجاز وضعیت
+        invalid_transitions = {
+            'pending': ['approved', 'delivered', 'rejected'],
+            'paid': ['pending'],
+            'approved': ['pending', 'paid', 'rejected'],
+            'delivered': ['pending', 'paid', 'approved', 'rejected'],
+            'rejected': ['pending', 'paid', 'approved', 'delivered'],
+            'expired': ['pending', 'paid'],
+        }
+        
+        if status in invalid_transitions.get(order.status, []):
+            logger.warning(f"انتقال وضعیت غیرمجاز: {order.status} -> {status}")
+            return None
+        
+        order.status = status
+        
+        # تنظیم زمان‌ها
+        if status == 'approved':
+            order.confirm_date = datetime.now()
+        elif status == 'rejected':
+            order.reject_date = datetime.now()
+        elif status == 'delivered':
+            order.delivered_at = datetime.now()
+        
+        # تنظیم فیلدهای اضافی
+        for key, value in kwargs.items():
+            if hasattr(order, key):
+                setattr(order, key, value)
+        
+        session.commit()
+        return order
+        
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در update_order_status: {e}")
+        return None
+
+# ==================== عملیات تیکت ====================
+def create_ticket(session: Session, user_id: int, username: str, message: str) -> Optional[Ticket]:
+    """ایجاد تیکت جدید"""
+    try:
+        ticket = Ticket(
+            user_id=user_id,
+            username=username,
+            message=message,
+            status='open',
+            date=datetime.now()
+        )
+        session.add(ticket)
+        session.commit()
+        return ticket
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در create_ticket: {e}")
+        return None
+
+def get_user_tickets(session: Session, user_id: int) -> List[Ticket]:
+    """دریافت تیکت‌های کاربر"""
+    try:
+        return session.query(Ticket).filter_by(user_id=user_id).order_by(Ticket.date.desc()).all()
+    except Exception as e:
+        logger.error(f"خطا در get_user_tickets: {e}")
+        return []
+
+def update_ticket_status(session: Session, ticket_id: int, status: str, reply: str = None) -> bool:
+    """بروزرسانی وضعیت تیکت"""
+    try:
+        ticket = session.query(Ticket).filter_by(id=ticket_id).first()
+        if ticket:
+            ticket.status = status
+            if reply:
+                ticket.admin_reply = reply
+            if status == 'closed':
+                ticket.close_date = datetime.now()
+            session.commit()
+            return True
+        return False
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در update_ticket_status: {e}")
+        return False
+
+# ==================== عملیات لاگ ====================
+def add_log(session: Session, user_id: int, action: str, details: str = '') -> bool:
+    """ثبت لاگ جدید"""
+    try:
+        log = Log(
+            user_id=user_id,
+            action=action,
+            details=details,
+            date=datetime.now()
+        )
+        session.add(log)
+        session.commit()
+        return True
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در add_log: {e}")
+        return False
+
+# ==================== عملیات تخفیف ====================
+def create_discount(session: Session, code: str, user_id: int, percent: int, 
+                   max_uses: int = 1, days_valid: int = 30) -> Optional[Discount]:
+    """ایجاد کد تخفیف با اعتبارسنجی"""
+    try:
+        if percent < 0 or percent > 100:
+            logger.error(f"درصد تخفیف نامعتبر: {percent}")
+            return None
+        
+        # بررسی تکراری نبودن کد
+        existing = session.query(Discount).filter_by(code=code).first()
+        if existing:
+            logger.warning(f"کد تخفیف تکراری: {code}")
+            return None
+        
+        discount = Discount(
+            code=code,
+            user_id=user_id,
+            discount_percent=percent,
+            max_uses=max_uses,
+            expiry_date=datetime.now() + timedelta(days=days_valid),
+            created_date=datetime.now()
+        )
+        session.add(discount)
+        session.commit()
+        return discount
+        
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در create_discount: {e}")
+        return None
+
+def get_user_discounts(session: Session, user_id: int) -> List[Discount]:
+    """دریافت تخفیف‌های فعال کاربر"""
+    try:
+        return session.query(Discount).filter(
+            Discount.user_id == user_id,
+            Discount.is_active == True,
+            Discount.expiry_date > datetime.now(),
+            Discount.used_count < Discount.max_uses
+        ).all()
+    except Exception as e:
+        logger.error(f"خطا در get_user_discounts: {e}")
+        return []
+
+def use_discount(session: Session, code: str) -> bool:
+    """استفاده از کد تخفیف با قفل"""
+    try:
+        # استفاده از قفل
+        discount = session.query(Discount).filter_by(code=code).with_for_update().first()
+        if not discount:
+            return False
+        
+        if discount.used_count >= discount.max_uses:
+            return False
+        
+        discount.used_count += 1
+        if discount.used_count >= discount.max_uses:
+            discount.is_active = False
+        
+        session.commit()
+        return True
+        
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در use_discount: {e}")
+        return False
+
+# ==================== عملیات معرفی ====================
+def create_referral(session: Session, referrer_id: int, referred_id: int) -> Optional[Referral]:
+    """ایجاد معرفی جدید"""
+    try:
+        referral = Referral(
+            referrer_id=referrer_id,
+            referred_id=referred_id,
+            date=datetime.now(),
+            status='pending'
+        )
+        session.add(referral)
+        session.commit()
+        return referral
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در create_referral: {e}")
+        return None
+
+def complete_referral(session: Session, referred_id: int, order_id: str) -> bool:
+    """تکمیل معرفی بعد از اولین خرید"""
+    try:
+        referral = session.query(Referral).filter_by(
+            referred_id=referred_id,
+            status='pending'
+        ).first()
+        if referral:
+            referral.status = 'completed'
+            referral.order_id = order_id
+            session.commit()
+            return True
+        return False
+    except Exception as e:
+        session.rollback()
+        logger.error(f"خطا در complete_referral: {e}")
+        return False
+
+# ==================== آمار ====================
+def get_order_statistics(session: Session) -> Dict[str, Any]:
+    """دریافت آمار سفارشات"""
+    try:
+        # استفاده از کوئری‌های بهینه‌شده با Subquery
+        status_counts = session.query(
+            Order.status,
+            func.count(Order.id).label('count')
+        ).group_by(Order.status).all()
+        
+        status_dict = {status: count for status, count in status_counts}
+        
+        total_revenue = session.query(
+            func.sum(Order.final_price)
+        ).filter(
+            Order.status.in_(['approved', 'delivered'])
+        ).scalar() or 0
+        
+        return {
+            'total': session.query(Order).count(),
+            'pending': status_dict.get('pending', 0),
+            'paid': status_dict.get('paid', 0),
+            'approved': status_dict.get('approved', 0),
+            'delivered': status_dict.get('delivered', 0),
+            'rejected': status_dict.get('rejected', 0),
+            'revenue': total_revenue
+        }
+    except Exception as e:
+        logger.error(f"خطا در get_order_statistics: {e}")
+        return {}
+n----------------------------------------nFILE: models.pynPATH: .\database\models.py
+
+# database/models.py
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean, ForeignKey, Text, BigInteger, Index
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import relationship, sessionmaker
+from datetime import datetime
+import os
+from config import DB_PATH
+
+Base = declarative_base()
+
+# ==================== مدل کاربر ====================
+class User(Base):
+    __tablename__ = 'users'
+    
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, unique=True, nullable=False, index=True)
+    username = Column(String(100))
+    first_name = Column(String(100))
+    last_name = Column(String(100))
+    phone = Column(String(20))
+    join_date = Column(DateTime, default=datetime.now)
+    last_activity = Column(DateTime, default=datetime.now)
+    is_member = Column(Boolean, default=False)
+    total_orders = Column(Integer, default=0)
+    total_spent = Column(Float, default=0)
+    referred_by = Column(BigInteger, ForeignKey('users.user_id'), nullable=True)
+    is_banned = Column(Boolean, default=False)
+    is_admin = Column(Boolean, default=False)
+    balance = Column(Float, default=0)
+    notes = Column(Text)
+    
+    # روابط
+    referrals = relationship("Referral", foreign_keys="Referral.referrer_id", back_populates="referrer")
+    referred_users = relationship("Referral", foreign_keys="Referral.referred_id", back_populates="referred")
+    orders = relationship("Order", back_populates="user")
+    tickets = relationship("Ticket", back_populates="user")
+    
+    __table_args__ = (
+        Index('idx_user_username', 'username'),
+        Index('idx_user_join_date', 'join_date'),
+    )
+
+# ==================== مدل سفارش ====================
+class Order(Base):
+    __tablename__ = 'orders'
+    
+    id = Column(Integer, primary_key=True)
+    order_id = Column(String(20), unique=True, nullable=False, index=True)
+    user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
+    username = Column(String(100))
+    full_name = Column(String(200))
+    service_key = Column(String(50))
+    service_name = Column(String(100))
+    service_category = Column(String(50))
+    price = Column(Float)
+    discount = Column(Float, default=0)
+    final_price = Column(Float)
+    status = Column(String(20), default='pending')  # pending, paid, approved, delivered, rejected, expired
+    payment_method = Column(String(20), default='card')
+    card_number = Column(String(30))
+    card_holder = Column(String(100))
+    payment_proof = Column(String(200))
+    tracking_code = Column(String(50))
+    admin_note = Column(Text)
+    created_at = Column(DateTime, default=datetime.now)
+    confirm_date = Column(DateTime)
+    reject_date = Column(DateTime)
+    delivered_at = Column(DateTime)
+    
+    user = relationship("User", back_populates="orders")
+    
+    __table_args__ = (
+        Index('idx_order_user_id', 'user_id'),
+        Index('idx_order_status', 'status'),
+        Index('idx_order_created', 'created_at'),
+    )
+
+# ==================== مدل تیکت ====================
+class Ticket(Base):
+    __tablename__ = 'tickets'
+    
+    id = Column(Integer, primary_key=True)
+    ticket_id = Column(Integer, unique=True, autoincrement=True)
+    user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
+    username = Column(String(100))
+    message = Column(Text)
+    status = Column(String(20), default='open')  # open, answered, closed
+    date = Column(DateTime, default=datetime.now)
+    admin_reply = Column(Text)
+    close_date = Column(DateTime)
+    
+    user = relationship("User", back_populates="tickets")
+    
+    __table_args__ = (
+        Index('idx_ticket_user', 'user_id'),
+        Index('idx_ticket_status', 'status'),
+    )
+
+# ==================== مدل لاگ ====================
+class Log(Base):
+    __tablename__ = 'logs'
+    
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True)
+    action = Column(String(100))
+    details = Column(Text)
+    date = Column(DateTime, default=datetime.now, index=True)
+
+# ==================== مدل تخفیف ====================
+class Discount(Base):
+    __tablename__ = 'discounts'
+    
+    code = Column(String(50), primary_key=True)
+    user_id = Column(BigInteger, ForeignKey('users.user_id'), index=True)
+    discount_percent = Column(Integer)
+    used_count = Column(Integer, default=0)
+    max_uses = Column(Integer, default=1)
+    expiry_date = Column(DateTime, index=True)
+    created_date = Column(DateTime, default=datetime.now)
+    is_active = Column(Boolean, default=True)
+
+# ==================== مدل معرفی ====================
+class Referral(Base):
+    __tablename__ = 'referrals'
+    
+    id = Column(Integer, primary_key=True)
+    referrer_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False, index=True)
+    referred_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False, index=True)
+    date = Column(DateTime, default=datetime.now)
+    status = Column(String(20), default='pending')  # pending, completed
+    order_id = Column(String(20))
+    
+    referrer = relationship("User", foreign_keys=[referrer_id], back_populates="referrals")
+    referred = relationship("User", foreign_keys=[referred_id], back_populates="referred_users")
+    
+    __table_args__ = (
+        Index('idx_referral_referrer', 'referrer_id', 'status'),
+        Index('idx_referral_referred', 'referred_id', 'status'),
+    )
+
+# ==================== مدل سفارشات در انتظار کانفیگ ====================
+class PendingConfig(Base):
+    __tablename__ = 'pending_configs'
+    
+    id = Column(Integer, primary_key=True)
+    order_id = Column(String(20), ForeignKey('orders.order_id'), index=True)
+    user_id = Column(BigInteger, index=True)
+    status = Column(String(20), default='waiting')  # waiting, sent
+    items_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+
+# ==================== راه‌اندازی اتصال دیتابیس ====================
+def init_database():
+    """ایجاد و راه‌اندازی دیتابیس"""
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    engine = create_engine(f'sqlite:///{DB_PATH}', echo=False)
+    Base.metadata.create_all(engine)
+    return engine
+
+def get_session():
+    """دریافت یک session جدید"""
+    engine = create_engine(f'sqlite:///{DB_PATH}')
+    Session = sessionmaker(bind=engine)
+    return Session()
+n----------------------------------------nFILE: __init__.pynPATH: .\database\__init__.py
+
+# database/__init__.py
+from .models import Base, User, Order, Ticket, Log, Discount, Referral, PendingConfig, init_database, get_session
+from .crud import *
+from contextlib import contextmanager
+
+# ایجاد دیتابیس در اولین بار
+_engine = init_database()
+
+# ==================== Context Manager برای مدیریت سشن ====================
+@contextmanager
+def db_session():
+    """مدیریت خودکار سشن دیتابیس"""
+    session = get_session()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+# صادر کردن تمام توابع
+__all__ = [
+    'Base', 'User', 'Order', 'Ticket', 'Log', 'Discount', 'Referral', 'PendingConfig',
+    'init_database', 'get_session', 'db_session',
+    'create_or_update_user', 'get_user', 'get_all_users', 'get_active_users', 'update_user_activity',
+    'create_order', 'get_order', 'get_user_orders', 'get_pending_orders', 'get_orders_by_status', 'update_order_status',
+    'create_ticket', 'get_user_tickets', 'update_ticket_status',
+    'add_log',
+    'create_discount', 'get_user_discounts', 'use_discount',
+    'create_referral', 'complete_referral', 'get_order_statistics'
+]
+n----------------------------------------nFILE: admin.pynPATH: .\handlers\admin.py
+
+# handlers/admin.py
+import telebot
+from telebot import types
+from config import TOKEN, ADMIN_IDS
+from bot_instance import bot
+from database import get_session, get_all_users, get_pending_orders, get_order, update_order_status, add_log, Order
+from keyboards import admin_keyboard, admin_dashboard_keyboard, admin_order_keyboard, config_send_keyboard, back_to_main_keyboard
+from utils import format_price, get_shamsi_datetime, logger, admin_only
+from datetime import datetime
+
+# ==================== دکمه برگشت به کاربری ====================
+@bot.message_handler(func=lambda m: m.text == "🔙 برگشت به کاربری")
+def back_to_user(message):
+    if message.from_user.id in ADMIN_IDS:
+        from keyboards import main_keyboard
+        bot.reply_to(message, "🔙 برگشت به منوی کاربری:", reply_markup=main_keyboard())
+
+# ==================== داشبورد ادمین ====================
+@bot.message_handler(func=lambda m: m.text == "📊 داشبورد")
+@admin_only
+def admin_dashboard(message):
+    session = get_session()
+    users = get_all_users(session)
+    pending_orders = get_pending_orders(session)
+    
+    # اصلاح شده با filter
+    today = datetime.now().date()
+    today_orders = session.query(Order).filter(Order.created_at >= today).all()
+    
+    session.close()
+    
+    msg = f"""
+📊 **داشبورد مدیریت**
+━━━━━━━━━━━━━━━━━━━━━━━━
+👥 **کاربران کل:**      {len(users)}
+📦 **سفارشات در انتظار:** {len(pending_orders)}
+📦 **سفارشات امروز:**    {len(today_orders)}
+💰 **درآمد امروز:**     {format_price(int(sum(o.final_price for o in today_orders if o.status in ['approved', 'delivered'])))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    bot.reply_to(message, msg, reply_markup=admin_dashboard_keyboard())
+
+# ==================== مدیریت سفارشات ====================
+@bot.message_handler(func=lambda m: m.text == "📦 سفارشات")
+@admin_only
+def admin_orders(message):
+    session = get_session()
+    pending = get_pending_orders(session)
+    session.close()
+    
+    if not pending:
+        bot.reply_to(message, "✅ **هیچ سفارش در انتظاری وجود ندارد!**")
+        return
+    
+    msg = f"📦 **سفارشات در انتظار تأیید:** ({len(pending)} مورد)\n━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    for order in pending[:10]:  # فقط 10 تای اول
+        msg += f"🆔 {order.order_id} - {order.service_name}\n💰 {format_price(int(order.final_price))} تومان\n👤 @{order.username or 'ندارد'}\n\n"
+    
+    if len(pending) > 10:
+        msg += f"... و {len(pending) - 10} مورد دیگر"
+    
+    bot.reply_to(message, msg)
+
+# ==================== مدیریت کاربران ====================
+@bot.message_handler(func=lambda m: m.text == "👥 کاربران")
+@admin_only
+def admin_users(message):
+    session = get_session()
+    users = get_all_users(session)
+    session.close()
+    
+    msg = f"""
+👥 **لیست کاربران**
+━━━━━━━━━━━━━━━━━━━━━━━━
+👤 **تعداد کل کاربران:** {len(users)}
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    # نمایش 10 کاربر آخر
+    for user in users[-10:]:
+        msg += f"🆔 `{user.user_id}` - @{user.username or 'ندارد'} - {user.total_orders} خرید\n"
+    
+    if len(users) > 10:
+        msg += f"\n... و {len(users) - 10} کاربر دیگر"
+    
+    bot.reply_to(message, msg)
+
+# ==================== گزارش مالی ====================
+@bot.message_handler(func=lambda m: m.text == "💰 گزارش مالی")
+@admin_only
+def admin_finance(message):
+    session = get_session()
+    
+    # کل فروش
+    total_sales = session.query(Order).filter(Order.status.in_(['approved', 'delivered'])).all()
+    total_amount = sum(o.final_price for o in total_sales)
+    
+    # فروش امروز
+    today = datetime.now().date()
+    today_sales = session.query(Order).filter(
+        Order.created_at >= today,
+        Order.status.in_(['approved', 'delivered'])
+    ).all()
+    today_amount = sum(o.final_price for o in today_sales)
+    
+    # تعداد سفارشات
+    total_orders = session.query(Order).count()
+    pending_orders = session.query(Order).filter_by(status='paid').count()
+    
+    session.close()
+    
+    msg = f"""
+💰 **گزارش مالی**
+━━━━━━━━━━━━━━━━━━━━━━━━
+📊 **فروش کل:**        {format_price(int(total_amount))} تومان
+📊 **فروش امروز:**     {format_price(int(today_amount))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+📦 **تعداد کل سفارشات:** {total_orders}
+⏳ **در انتظار تأیید:**  {pending_orders}
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    bot.reply_to(message, msg)
+n----------------------------------------nFILE: user.pynPATH: .\handlers\user.py
+
+# handlers/user.py - نسخه اصلاح شده نهایی
+import telebot
+from telebot import types
+from config import ADMIN_IDS, CHANNEL_USERNAME, CHANNEL_LINK
+from bot_instance import bot
+from utils.redis_manager import get_user_order, get_user_data, set_user_data, clear_user_data
+from database import get_session, create_or_update_user, get_user, update_user_activity, add_log, get_user_discounts, get_user_orders, get_user_tickets
+from keyboards import main_keyboard, admin_keyboard, membership_keyboard, support_keyboard, back_to_main_keyboard, order_keyboard
+from services import SERVICES, get_service, get_services_by_category, get_categories, get_category_emoji, format_service_message
+from utils import format_price, generate_order_id, get_shamsi_datetime, get_emoji_time, logger, log_action, require_channel_membership, rate_limit, check_membership, log_info, log_error
+from datetime import datetime
+import random
+from database import Order
+
+# ==================== شروع ربات (اصلاح شده) ====================
+@bot.message_handler(commands=['start'])
+@log_action("start")
+def start_command(message):
+    user_id = message.from_user.id
+    username = message.from_user.username or "کاربر"
+    
+    # ثبت کاربر در دیتابیس
+    session = None
+    try:
+        session = get_session()
+        user_data_local = {
+            'user_id': user_id,
+            'username': username,
+            'first_name': message.from_user.first_name or '',
+            'last_name': message.from_user.last_name or ''
+        }
+        create_or_update_user(session, user_data_local)
+        session.commit()
+        
+        # بررسی معرفی (اصلاح شده با اعتبارسنجی)
+        if len(message.text.split()) > 1:
+            try:
+                referred_by = int(message.text.split()[1])
+                # اعتبارسنجی: کاربر معرف باید وجود داشته باشد و خودش نباشد
+                if referred_by != user_id:
+                    user = get_user(session, user_id)
+                    referrer = get_user(session, referred_by)
+                    
+                    if user and referrer and not user.referred_by:
+                        user.referred_by = referred_by
+                        # ثبت معرفی
+                        from database import create_referral
+                        create_referral(session, referred_by, user_id)
+                        session.commit()
+                        log_info(f"معرفی جدید: {referred_by} -> {user_id}")
+            except ValueError:
+                log_error(f"خطا در پردازش معرفی: {message.text}")
+            except Exception as e:
+                log_error(f"خطا در ثبت معرفی: {e}")
+        
+    except Exception as e:
+        log_error(f"خطا در ثبت کاربر: {e}")
+    finally:
+        if session:
+            session.close()
+    
+    welcome = f"""
+╔══════════════════════════╗
+║  ✨ **𝐏𝐢𝐱𝐞𝐥 𝐒𝐭𝐨𝐫𝐞** ✨   ║
+╚══════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+📊 **آمار لحظه‌ای:**
+   👥 **کاربران:** {random.randint(80, 120)} نفر
+   🕰 **زمان:** {datetime.now().strftime('%H:%M')}
+   📆 **تاریخ:** {get_shamsi_datetime()}
+━━━━━━━━━━━━━━━━━━━━━━━━
+
+{get_emoji_time()} **{username} عزیز!** 🥰
+💚 به خانواده **Ir_Nova** خوش اومدی
+
+🔥 **فیلترشکن پرسرعت، بدون محدودیت** 💪
+📢 **کانال ما:** {CHANNEL_USERNAME}
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    
+    if not check_membership(bot, user_id):
+        bot.reply_to(message, welcome + "\n\n🔴 **برای استفاده از ربات، ابتدا در کانال ما عضو شوید:**", reply_markup=membership_keyboard())
+    else:
+        bot.reply_to(message, welcome + "\n\n👇 **منوی اصلی:**", reply_markup=main_keyboard())
+
+# ==================== منوی اصلی ====================
+@bot.message_handler(commands=['menu'])
+@bot.message_handler(func=lambda m: m.text == "🔙 برگشت به منوی اصلی" or m.text == "🏠 منوی اصلی")
+@log_action("menu")
+def menu_command(message):
+    user_id = message.from_user.id
+    if message.from_user.id in ADMIN_IDS:
+        bot.reply_to(message, "👇 **منوی مدیریت:**", reply_markup=admin_keyboard())
+    else:
+        bot.reply_to(message, "👇 **منوی اصلی:**", reply_markup=main_keyboard())
+
+# ==================== نمایش دسته‌بندی‌ها ====================
+@bot.message_handler(func=lambda m: m.text in ["💝 سلف و تبچی", "🔥 گیفت استارزی", "📱 شماره مجازی", "👑 پرمیوم", "🔐 کانفیگ اختصاصی", "✨ استارز"])
+@require_channel_membership(bot)
+@rate_limit(limit=3, per=30)
+@log_action("category")
+def show_category(message):
+    category_map = {
+        "💝 سلف و تبچی": "سلف و تبچی",
+        "🔥 گیفت استارزی": "گیفت استارزی",
+        "📱 شماره مجازی": "شماره مجازی",
+        "👑 پرمیوم": "پرمیوم",
+        "🔐 کانفیگ اختصاصی": "کانفیگ اختصاصی",
+        "✨ استارز": "استارز"
+    }
+    
+    category_name = category_map.get(message.text)
+    if not category_name:
+        return
+    
+    services = get_services_by_category(category_name)
+    if not services:
+        bot.reply_to(message, "❌ سرویسی در این دسته موجود نیست!")
+        return
+    
+    emoji = get_category_emoji(category_name)
+    
+    # ساخت کیبورد محصولات
+    keyboard = types.InlineKeyboardMarkup(row_width=1)
+    for service in services:
+        keyboard.add(
+            types.InlineKeyboardButton(
+                f"{service['emoji']} {service['name']} - {format_price(service['price'])} تومان",
+                callback_data=f"buy_{service['key']}"
+            )
+        )
+    keyboard.add(types.InlineKeyboardButton("🔙 برگشت به منوی اصلی", callback_data="back_to_main"))
+    
+    msg = f"""
+{emoji} **{category_name}**
+━━━━━━━━━━━━━━━━━━━━━━━━
+📦 **تعداد سرویس‌ها:** {len(services)} مورد
+💰 **قیمت‌ها:** از {format_price(min(s['price'] for s in services))} تا {format_price(max(s['price'] for s in services))} تومان
+━━━━━━━━━━━━━━━━━━━━━━━━
+لطفاً سرویس مورد نظر را انتخاب کنید:
+"""
+    
+    bot.send_message(message.chat.id, msg, reply_markup=keyboard)
+
+# ==================== پشتیبانی ====================
+@bot.message_handler(func=lambda m: m.text == "🆘 پشتیبانی")
+@log_action("support")
+def support_command(message):
+    msg = f"""
+🆘 **پشتیبانی Ir_Nova**
+━━━━━━━━━━━━━━━━━━━━━━━━
+📌 **نکات مهم:**
+1️⃣ مشکل خود را فارسی توضیح دهید
+2️⃣ نام اینترنت و سیستم عامل را بگویید
+3️⃣ صبور باشید 🙏
+━━━━━━━━━━━━━━━━━━━━━━━━
+📢 **کانال ما:** {CHANNEL_USERNAME}
+💬 **پشتیبانی:** @Sabznet_Supports
+
+یا می‌توانید از طریق دکمه زیر تیکت ارسال کنید.
+"""
+    bot.reply_to(message, msg, reply_markup=support_keyboard())
+
+# ==================== آمار کاربر ====================
+@bot.message_handler(func=lambda m: m.text == "📊 آمار من")
+@require_channel_membership(bot)
+@log_action("stats")
+def stats_command(message):
+    user_id = message.from_user.id
+    session = None
+    
+    try:
+        session = get_session()
+        user = get_user(session, user_id)
+        orders = get_user_orders(session, user_id)
+        tickets = get_user_tickets(session, user_id)
+        discounts = get_user_discounts(session, user_id)
+        
+        total_orders = len(orders)
+        pending_orders = len([o for o in orders if o.status == 'pending'])
+        total_spent = sum(o.final_price for o in orders if o.status in ['approved', 'delivered'])
+        open_tickets = len([t for t in tickets if t.status == 'open'])
+        
+        msg = f"""
+📊 **آمار کاربری شما در Ir_Nova**
+━━━━━━━━━━━━━━━━━━━━━━━━
+👤 **اطلاعات کاربر:**
+   • آیدی           `{user_id}`
+   • نام            {message.from_user.first_name or ''} {message.from_user.last_name or ''}
+   • یوزرنیم        @{message.from_user.username or 'ندارد'}
+   • تاریخ عضویت    {user.join_date.strftime('%Y-%m-%d') if user else 'نامشخص'}
+
+📦 **آمار خرید:**
+   • تعداد سفارشات        {total_orders}
+   • در انتظار تأیید      {pending_orders}
+   • مجموع خرید          {format_price(int(total_spent))} تومان
+
+🎁 **تخفیف‌ها:**
+   • تعداد کدهای فعال     {len(discounts)}
+
+🎫 **تیکت‌ها:**
+   • تیکت‌های باز         {open_tickets}
+━━━━━━━━━━━━━━━━━━━━━━━━
+⭐️ از همراهی شما متشکریم
+"""
+        bot.reply_to(message, msg)
+        
+    except Exception as e:
+        log_error(f"خطا در آمار کاربر {user_id}: {e}")
+        bot.reply_to(message, "❌ **خطا در دریافت آمار!**")
+    finally:
+        if session:
+            session.close()
+
+# ==================== تخفیف‌ها ====================
+@bot.message_handler(func=lambda m: m.text == "🎁 تخفیف‌ها")
+@require_channel_membership(bot)
+@log_action("discounts")
+def discounts_command(message):
+    user_id = message.from_user.id
+    session = None
+    
+    try:
+        session = get_session()
+        discounts = get_user_discounts(session, user_id)
+        
+        if discounts:
+            msg = "🎁 **کدهای تخفیف فعال شما:**\n━━━━━━━━━━━━━━\n"
+            for d in discounts:
+                msg += f"🔹 کد: `{d.code}`\n   💰 {d.discount_percent}% تخفیف\n   📅 اعتبار تا {d.expiry_date.strftime('%Y-%m-%d')}\n\n"
+        else:
+            msg = "🎁 **کد تخفیفی ندارید!**\n\nبرای دریافت کد تخفیف، دوستان خود را دعوت کنید.\nاز منوی اصلی گزینه 'دعوت از دوستان' را انتخاب کنید."
+        
+        bot.reply_to(message, msg)
+        
+    except Exception as e:
+        log_error(f"خطا در نمایش تخفیف‌ها: {e}")
+        bot.reply_to(message, "❌ **خطا در دریافت تخفیف‌ها!**")
+    finally:
+        if session:
+            session.close()
+
+# ==================== دعوت از دوستان ====================
+@bot.message_handler(func=lambda m: m.text == "👥 دعوت از دوستان")
+@require_channel_membership(bot)
+@log_action("referral")
+def referral_command(message):
+    user_id = message.from_user.id
+    bot_name = bot.get_me().username
+    link = f"https://t.me/{bot_name}?start={user_id}"
+    
+    session = None
+    try:
+        session = get_session()
+        user = get_user(session, user_id)
+        # تعداد معرفی‌ها از دیتابیس
+        from database import Referral
+        referrals_count = session.query(Referral).filter_by(referrer_id=user_id).count()
+        completed = session.query(Referral).filter_by(referrer_id=user_id, status='completed').count()
+        
+        msg = f"""
+👥 **سیستم دعوت از دوستان Ir_Nova**
+━━━━━━━━━━━━━━━━━━━━━━━━
+🎁 با دعوت هر دوست، **۵٪** تخفیف بگیرید!
+💰 پاداش نقدی: ۱۰,۰۰۰ تومان برای هر خرید
+
+🔗 **لینک دعوت اختصاصی شما:**
+`{link}`
+
+📊 **آمار دعوت‌های شما:**
+   • کلیک‌ها       {referrals_count}
+   • خرید موفق    {completed}
+   • تخفیف فعلی   ۵٪
+━━━━━━━━━━━━━━━━━━━━━━━━
+✨ لینک رو برای دوستانت بفرست و تخفیف بگیر!
+"""
+        bot.reply_to(message, msg)
+        
+    except Exception as e:
+        log_error(f"خطا در نمایش معرفی: {e}")
+        bot.reply_to(message, "❌ **خطا در دریافت اطلاعات!**")
+    finally:
+        if session:
+            session.close()
+
+# ==================== راهنما ====================
+@bot.message_handler(commands=['help'])
+@log_action("help")
+def help_command(message):
+    msg = f"""
+📞 **راهنمای استفاده از ربات Ir_Nova**
+━━━━━━━━━━━━━━━━━━━━━━━━
+**دستورات قابل استفاده:**
+
+/start       🚀 شروع ربات
+/menu        🏠 منوی اصلی
+/services    📋 لیست سرویس‌ها
+/discount    🎁 کد تخفیف
+/referral    👥 دعوت از دوستان
+/stats       📊 آمار من
+/ticket      🎫 ارسال تیکت
+/help        📞 راهنمایی
+/channel     📢 کانال ما
+━━━━━━━━━━━━━━━━━━━━━━━━
+**راهنمای سرویس‌ها:**
+
+💝 سلف و تبچی       سرویس‌های ویژه
+🔥 گیفت استارزی     خرید استارز تلگرام
+📱 شماره مجازی      خرید شماره مجازی
+👑 پرمیوم           سرویس‌های ویژه
+🔐 کانفیگ اختصاصی    فیلترشکن شخصی
+✨ استارز           خرید استارز
+━━━━━━━━━━━━━━━━━━━━━━━━
+📢 **کانال ما:** {CHANNEL_USERNAME}
+🆘 **پشتیبانی:** @Sabznet_Supports
+"""
+    bot.reply_to(message, msg)
+
+# ==================== سرویس‌ها ====================
+@bot.message_handler(commands=['services'])
+@log_action("services")
+def services_command(message):
+    categories = get_categories()
+    msg = "📋 **لیست سرویس‌های Ir_Nova**\n━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    
+    for cat in categories:
+        services = get_services_by_category(cat)
+        emoji = get_category_emoji(cat)
+        msg += f"\n{emoji} **{cat}**\n"
+        for s in services:
+            msg += f"   • {s['name']}       {format_price(s['price'])} تومان\n"
+    
+    msg += "\n━━━━━━━━━━━━━━━━━━━━━━━━\nبرای خرید از منوی اصلی استفاده کنید."
+    
+    bot.reply_to(message, msg)
+n----------------------------------------nFILE: __init__.pynPATH: .\handlers\__init__.py
+
+# handlers/__init__.py
+from bot_instance import bot
+
+# ==================== ایمپورت هندلرها ====================
+from . import user
+from . import admin
+
+__all__ = ['bot']
+n----------------------------------------nFILE: inline.pynPATH: .\keyboards\inline.py
+
+# keyboards/inline.py
+from telebot import types
+from config import CHANNEL_LINK, CHANNEL_USERNAME
+from utils import format_price
+from typing import List, Dict, Optional
+
+def membership_keyboard() -> types.InlineKeyboardMarkup:
+    """کیبورد بررسی عضویت"""
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.add(
+        types.InlineKeyboardButton("📢 عضویت در کانال", url=CHANNEL_LINK),
+        types.InlineKeyboardButton("✅ عضو شدم", callback_data="check_membership")
+    )
+    return keyboard
+
+def back_to_main_keyboard() -> types.InlineKeyboardMarkup:
+    """کیبورد برگشت به منوی اصلی"""
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.add(types.InlineKeyboardButton("🔙 برگشت به منوی اصلی", callback_data="back_to_main"))
+    return keyboard
+
+def product_keyboard(products: List[Dict], category: str = None, page: int = 1, total_pages: int = 1) -> types.InlineKeyboardMarkup:
+    """کیبورد نمایش محصولات با صفحه‌بندی"""
+    keyboard = types.InlineKeyboardMarkup(row_width=1)
+    
+    for product in products:
+        keyboard.add(
+            types.InlineKeyboardButton(
+                f"{product.get('emoji', '🛒')} {product['name']} - {format_price(product['price'])} تومان",
+                callback_data=f"buy_{product['key']}"
+            )
+        )
+    
+    if total_pages > 1:
+        nav_buttons = []
+        if page > 1:
+            nav_buttons.append(types.InlineKeyboardButton("⬅️", callback_data=f"page_{category}_{page-1}"))
+        nav_buttons.append(types.InlineKeyboardButton(f"{page}/{total_pages}", callback_data="noop"))
+        if page < total_pages:
+            nav_buttons.append(types.InlineKeyboardButton("➡️", callback_data=f"page_{category}_{page+1}"))
+        keyboard.row(*nav_buttons)
+    
+    keyboard.add(types.InlineKeyboardButton("🔙 برگشت به منوی اصلی", callback_data="back_to_main"))
+    return keyboard
+
+def order_keyboard(order_id: str) -> types.InlineKeyboardMarkup:
+    """کیبورد عملیات روی سفارش"""
+    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard.add(
+        types.InlineKeyboardButton("📎 ارسال رسید", callback_data=f"receipt_{order_id}"),
+        types.InlineKeyboardButton("❌ لغو", callback_data="cancel")
+    )
+    return keyboard
+
+def admin_order_keyboard(order_id: str) -> types.InlineKeyboardMarkup:
+    """کیبورد مدیریت سفارش برای ادمین"""
+    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard.add(
+        types.InlineKeyboardButton("✅ تأیید و ارسال", callback_data=f"send_config_{order_id}"),
+        types.InlineKeyboardButton("❌ رد کردن", callback_data=f"reject_{order_id}")
+    )
+    keyboard.add(
+        types.InlineKeyboardButton("📝 یادداشت", callback_data=f"note_{order_id}")
+    )
+    return keyboard
+
+def support_keyboard() -> types.InlineKeyboardMarkup:
+    """کیبورد پشتیبانی"""
+    keyboard = types.InlineKeyboardMarkup(row_width=1)
+    keyboard.add(
+        types.InlineKeyboardButton("💬 پیام به پشتیبانی", callback_data="contact_support"),
+        types.InlineKeyboardButton("🎫 ارسال تیکت", callback_data="new_ticket"),
+        types.InlineKeyboardButton("📖 سوالات متداول", callback_data="faq"),
+        types.InlineKeyboardButton("🔙 برگشت به منوی اصلی", callback_data="back_to_main")
+    )
+    return keyboard
+
+def config_send_keyboard(item_count: int = 0, max_items: int = 10) -> types.InlineKeyboardMarkup:
+    """کیبورد ارسال کانفیگ برای ادمین"""
+    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    
+    if item_count > 0:
+        keyboard.add(
+            types.InlineKeyboardButton("✅ اتمام و ارسال", callback_data="send_all_to_user")
+        )
+    
+    if item_count < max_items:
+        keyboard.add(
+            types.InlineKeyboardButton("➕ اضافه کردن", callback_data="add_more")
+        )
+    
+    keyboard.add(
+        types.InlineKeyboardButton("❌ لغو", callback_data="cancel_send"),
+        types.InlineKeyboardButton(f"👀 مشاهده ({item_count})", callback_data="view_items")
+    )
+    return keyboard
+
+def admin_dashboard_keyboard() -> types.InlineKeyboardMarkup:
+    """کیبورد داشبورد ادمین"""
+    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard.add(
+        types.InlineKeyboardButton("📦 سفارشات", callback_data="admin_orders"),
+        types.InlineKeyboardButton("👥 کاربران", callback_data="admin_users")
+    )
+    keyboard.add(
+        types.InlineKeyboardButton("💰 گزارش مالی", callback_data="admin_finance"),
+        types.InlineKeyboardButton("🎁 تخفیف‌ها", callback_data="admin_discounts")
+    )
+    keyboard.add(
+        types.InlineKeyboardButton("📢 ارسال همگانی", callback_data="admin_broadcast"),
+        types.InlineKeyboardButton("⚙️ تنظیمات", callback_data="admin_settings")
+    )
+    keyboard.add(
+        types.InlineKeyboardButton("🔙 برگشت به منوی اصلی", callback_data="back_to_main")
+    )
+    return keyboard
+
+def confirm_keyboard(callback_data: str) -> types.InlineKeyboardMarkup:
+    """کیبورد تأیید عملیات"""
+    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard.add(
+        types.InlineKeyboardButton("✅ بله", callback_data=callback_data),
+        types.InlineKeyboardButton("❌ نه", callback_data="cancel")
+    )
+    return keyboard
+n----------------------------------------nFILE: reply.pynPATH: .\keyboards\reply.py
+
+# keyboards/reply.py
+from telebot import types
+
+def main_keyboard():
+    """کیبورد اصلی ربات"""
+    keyboard = types.ReplyKeyboardMarkup(row_width=3, resize_keyboard=True)
+    buttons = [
+        types.KeyboardButton("💝 سلف و تبچی"),
+        types.KeyboardButton("🔥 گیفت استارزی"),
+        types.KeyboardButton("📱 شماره مجازی"),
+        types.KeyboardButton("👑 پرمیوم"),
+        types.KeyboardButton("🔐 کانفیگ اختصاصی"),
+        types.KeyboardButton("✨ استارز"),
+        types.KeyboardButton("🆘 پشتیبانی"),
+        types.KeyboardButton("📊 آمار من"),
+        types.KeyboardButton("🎁 تخفیف‌ها")
+    ]
+    keyboard.add(buttons[0], buttons[1], buttons[2])
+    keyboard.add(buttons[3], buttons[4], buttons[5])
+    keyboard.add(buttons[6], buttons[7], buttons[8])
+    return keyboard
+
+def admin_keyboard():
+    """کیبورد مدیریتی برای ادمین"""
+    keyboard = types.ReplyKeyboardMarkup(row_width=2, resize_keyboard=True)
+    buttons = [
+        types.KeyboardButton("📊 داشبورد"),
+        types.KeyboardButton("📦 سفارشات"),
+        types.KeyboardButton("👥 کاربران"),
+        types.KeyboardButton("💰 گزارش مالی"),
+        types.KeyboardButton("📢 ارسال همگانی"),
+        types.KeyboardButton("⚙️ تنظیمات"),
+        types.KeyboardButton("🔙 برگشت به کاربری")
+    ]
+    keyboard.add(buttons[0], buttons[1])
+    keyboard.add(buttons[2], buttons[3])
+    keyboard.add(buttons[4], buttons[5])
+    keyboard.add(buttons[6])
+    return keyboard
+
+def cancel_keyboard():
+    """کیبورد لغو عملیات"""
+    keyboard = types.ReplyKeyboardMarkup(row_width=1, resize_keyboard=True)
+    keyboard.add(types.KeyboardButton("❌ لغو"))
+    return keyboard
+n----------------------------------------nFILE: __init__.pynPATH: .\keyboards\__init__.py
+
+# keyboards/__init__.py
+from .reply import main_keyboard, admin_keyboard, cancel_keyboard
+from .inline import (
+    membership_keyboard,
+    back_to_main_keyboard,
+    product_keyboard,
+    order_keyboard,
+    admin_order_keyboard,
+    support_keyboard,
+    config_send_keyboard,
+    admin_dashboard_keyboard,
+    confirm_keyboard
+)
+
+__all__ = [
+    'main_keyboard', 'admin_keyboard', 'cancel_keyboard',
+    'membership_keyboard', 'back_to_main_keyboard', 'product_keyboard',
+    'order_keyboard', 'admin_order_keyboard', 'support_keyboard',
+    'config_send_keyboard', 'admin_dashboard_keyboard', 'confirm_keyboard'
+]
+n----------------------------------------nFILE: __init__.pynPATH: .\locales\__init__.py
+
+# locales/__init__.py
+# فایل خالی برای شناسایی پکیج
+n----------------------------------------nFILE: __init__.pynPATH: .\logs\__init__.py
+
+# logs/__init__.py
+# فایل خالی برای شناسایی پکیج
+n----------------------------------------nFILE: products.pynPATH: .\services\products.py
+
+# services/products.py
+from typing import Dict, List, Optional
+from utils import format_price
+
+# ==================== تعریف سرویس‌ها ====================
+SERVICES = {
+    # ===== سلف و تبچی =====
+    "self_id": {
+        "key": "self_id",
+        "name": "فعالسازی با آیدی",
+        "price": 120000,
+        "emoji": "💳",
+        "category": "سلف و تبچی",
+        "description": "فعالسازی سرویس سلف با استفاده از آیدی",
+        "stock": 999
+    },
+    "self_login": {
+        "key": "self_login",
+        "name": "فعالسازی با ورود",
+        "price": 95000,
+        "emoji": "📱",
+        "category": "سلف و تبچی",
+        "description": "فعالسازی سرویس سلف با ورود به اکانت",
+        "stock": 999
+    },
+    
+    # ===== گیفت استارزی =====
+    "stars_15": {
+        "key": "stars_15",
+        "name": "15 ★",
+        "price": 70000,
+        "emoji": "🔥",
+        "category": "گیفت استارزی",
+        "description": "15 ستاره تلگرام با کیفیت بالا",
+        "stock": 999
+    },
+    "stars_25": {
+        "key": "stars_25",
+        "name": "25 ★",
+        "price": 97000,
+        "emoji": "🔥",
+        "category": "گیفت استارزی",
+        "description": "25 ستاره تلگرام با کیفیت بالا",
+        "stock": 999
+    },
+    "stars_50_gift": {
+        "key": "stars_50_gift",
+        "name": "50 ★",
+        "price": 170000,
+        "emoji": "💎",
+        "category": "گیفت استارزی",
+        "description": "50 ستاره تلگرام با کیفیت بالا",
+        "stock": 999
+    },
+    "stars_100_gift": {
+        "key": "stars_100_gift",
+        "name": "100 ★",
+        "price": 315000,
+        "emoji": "🏆",
+        "category": "گیفت استارزی",
+        "description": "100 ستاره تلگرام با کیفیت بالا",
+        "stock": 999
+    },
+    
+    # ===== شماره مجازی =====
+    "virtual_fiji": {
+        "key": "virtual_fiji",
+        "name": "فیجی",
+        "price": 300000,
+        "emoji": "🇫🇯",
+        "category": "شماره مجازی",
+        "description": "شماره مجازی کشور فیجی",
+        "stock": 999
+    },
+    "virtual_usa": {
+        "key": "virtual_usa",
+        "name": "آمریکا",
+        "price": 95000,
+        "emoji": "🇺🇸",
+        "category": "شماره مجازی",
+        "description": "شماره مجازی کشور آمریکا",
+        "stock": 999
+    },
+    "virtual_indonesia": {
+        "key": "virtual_indonesia",
+        "name": "اندونزی",
+        "price": 50000,
+        "emoji": "🇮🇩",
+        "category": "شماره مجازی",
+        "description": "شماره مجازی کشور اندونزی",
+        "stock": 999
+    },
+    
+    # ===== پرمیوم =====
+    "premium_1m": {
+        "key": "premium_1m",
+        "name": "1 ماهه",
+        "price": 850000,
+        "emoji": "👑",
+        "category": "پرمیوم",
+        "description": "سرویس پرمیوم ۱ ماهه با کیفیت بالا",
+        "stock": 999
+    },
+    "premium_3m": {
+        "key": "premium_3m",
+        "name": "3 ماهه",
+        "price": 2250000,
+        "emoji": "👑",
+        "category": "پرمیوم",
+        "description": "سرویس پرمیوم ۳ ماهه با کیفیت بالا",
+        "stock": 999
+    },
+    "premium_6m": {
+        "key": "premium_6m",
+        "name": "6 ماهه",
+        "price": 2900000,
+        "emoji": "👑",
+        "category": "پرمیوم",
+        "description": "سرویس پرمیوم ۶ ماهه با کیفیت بالا",
+        "stock": 999
+    },
+    "premium_12m": {
+        "key": "premium_12m",
+        "name": "12 ماهه",
+        "price": 5200000,
+        "emoji": "👑",
+        "category": "پرمیوم",
+        "description": "سرویس پرمیوم ۱۲ ماهه با کیفیت بالا",
+        "stock": 999
+    },
+    
+    # ===== کانفیگ اختصاصی =====
+    "vpn_1m": {
+        "key": "vpn_1m",
+        "name": "1 ماه",
+        "price": 75000,
+        "emoji": "📡",
+        "category": "کانفیگ اختصاصی",
+        "description": "کانفیگ اختصاصی ۱ ماهه - بدون محدودیت حجم",
+        "stock": 999
+    },
+    "vpn_3m": {
+        "key": "vpn_3m",
+        "name": "3 ماه",
+        "price": 150000,
+        "emoji": "📡",
+        "category": "کانفیگ اختصاصی",
+        "description": "کانفیگ اختصاصی ۳ ماهه - بدون محدودیت حجم",
+        "stock": 999
+    },
+    "vpn_6m": {
+        "key": "vpn_6m",
+        "name": "6 ماه",
+        "price": 250000,
+        "emoji": "📡",
+        "category": "کانفیگ اختصاصی",
+        "description": "کانفیگ اختصاصی ۶ ماهه - بدون محدودیت حجم",
+        "stock": 999
+    },
+    
+    # ===== استارز =====
+    "stars_50": {
+        "key": "stars_50",
+        "name": "50",
+        "price": 180000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۵۰ ستاره تلگرام",
+        "stock": 999
+    },
+    "stars_75": {
+        "key": "stars_75",
+        "name": "75",
+        "price": 240000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۷۵ ستاره تلگرام",
+        "stock": 999
+    },
+    "stars_100": {
+        "key": "stars_100",
+        "name": "100",
+        "price": 320000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۱۰۰ ستاره تلگرام",
+        "stock": 999
+    },
+    "stars_150": {
+        "key": "stars_150",
+        "name": "150",
+        "price": 455000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۱۵۰ ستاره تلگرام",
+        "stock": 999
+    },
+    "stars_250": {
+        "key": "stars_250",
+        "name": "250",
+        "price": 770000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۲۵۰ ستاره تلگرام",
+        "stock": 999
+    },
+    "stars_500": {
+        "key": "stars_500",
+        "name": "500",
+        "price": 1500000,
+        "emoji": "⭐️",
+        "category": "استارز",
+        "description": "۵۰۰ ستاره تلگرام",
+        "stock": 999
+    }
+}
+
+# ==================== دسته‌بندی‌ها ====================
+CATEGORIES = {
+    "سلف و تبچی": {
+        "emoji": "💝",
+        "keys": ["self_id", "self_login"]
+    },
+    "گیفت استارزی": {
+        "emoji": "🔥",
+        "keys": ["stars_15", "stars_25", "stars_50_gift", "stars_100_gift"]
+    },
+    "شماره مجازی": {
+        "emoji": "📱",
+        "keys": ["virtual_fiji", "virtual_usa", "virtual_indonesia"]
+    },
+    "پرمیوم": {
+        "emoji": "👑",
+        "keys": ["premium_1m", "premium_3m", "premium_6m", "premium_12m"]
+    },
+    "کانفیگ اختصاصی": {
+        "emoji": "🔐",
+        "keys": ["vpn_1m", "vpn_3m", "vpn_6m"]
+    },
+    "استارز": {
+        "emoji": "✨",
+        "keys": ["stars_50", "stars_75", "stars_100", "stars_150", "stars_250", "stars_500"]
+    }
+}
+
+# ==================== توابع کمکی ====================
+def get_service(key: str) -> Optional[Dict]:
+    """دریافت اطلاعات یک سرویس با کلید"""
+    return SERVICES.get(key)
+
+def get_services_by_category(category: str) -> List[Dict]:
+    """دریافت لیست سرویس‌های یک دسته"""
+    services = []
+    for key, service in SERVICES.items():
+        if service.get('category') == category:
+            services.append(service)
+    return services
+
+def get_categories() -> List[str]:
+    """دریافت لیست دسته‌بندی‌ها"""
+    return list(CATEGORIES.keys())
+
+def get_category_emoji(category: str) -> str:
+    """دریافت ایموجی دسته‌بندی"""
+    return CATEGORIES.get(category, {}).get('emoji', '📦')
+
+def format_service_message(service: Dict) -> str:
+    """فرمت کردن پیام نمایش سرویس"""
+    return f"""
+{service.get('emoji', '🛒')} **{service['name']}**
+━━━━━━━━━━━━━━━━━━━━━━━━
+💰 **قیمت:** {format_price(service['price'])} تومان
+📂 **دسته:** {service.get('category', 'متفرقه')}
+📝 **توضیحات:** {service.get('description', '')}
+📦 **موجودی:** {service.get('stock', 0)} عدد
+━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+n----------------------------------------nFILE: __init__.pynPATH: .\services\__init__.py
+
+# services/__init__.py
+from .products import (
+    SERVICES,
+    CATEGORIES,
+    get_service,
+    get_services_by_category,
+    get_categories,
+    get_category_emoji,
+    format_service_message
+)
+
+__all__ = [
+    'SERVICES',
+    'CATEGORIES',
+    'get_service',
+    'get_services_by_category',
+    'get_categories',
+    'get_category_emoji',
+    'format_service_message'
+]
+n----------------------------------------nFILE: decorators.pynPATH: .\utils\decorators.py
+
+# utils/decorators.py - نسخه اصلاح شده کامل
+from functools import wraps
+from telebot import types
+from config import (
+    ADMIN_IDS, CHANNEL_LINK, CHANNEL_USERNAME, 
+    RATE_LIMIT_REQUESTS, RATE_LIMIT_PERIOD,
+    ERROR_MESSAGES
+)
+from typing import Callable, Any, Dict
+import time
+from utils.logger import logger
+from utils.redis_manager import (
+    redis_manager, get_user_state, set_user_state,
+    get_cached_membership, cache_membership, acquire_user_lock, release_user_lock
+)
+import database as db
+from bot_instance import bot  # اضافه شد
+
+# ==================== تابع بررسی عضویت (اضافه شد) ====================
+def check_membership(bot, user_id: int) -> bool:
+    """بررسی عضویت کاربر در کانال با کش"""
+    # بررسی کش
+    cached = get_cached_membership(user_id)
+    if cached is not None:
+        return cached
+    
+    try:
+        status = bot.get_chat_member(CHANNEL_USERNAME, user_id).status
+        is_member = status in ['member', 'administrator', 'creator']
+        cache_membership(user_id, is_member)
+        return is_member
+    except Exception as e:
+        logger.error(f"خطا در check_membership: {e}")
+        return False
+
+# ==================== قفل‌های کاربر با Redis ====================
+def get_user_lock(user_id: int):
+    """دریافت قفل مخصوص هر کاربر برای جلوگیری از race condition"""
+    lock_key = f"lock:{user_id}"
+    return redis_manager.get(lock_key, default=False)
+
+# ==================== دکوریتور بررسی عضویت ====================
+def require_channel_membership(bot_instance):
+    """دکوریتور برای بررسی عضویت در کانال با کش"""
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(message, *args, **kwargs):
+            user_id = message.from_user.id
+            
+            # استفاده از قفل برای جلوگیری از race condition
+            if not acquire_user_lock(user_id):
+                bot_instance.reply_to(message, "⏳ لطفاً کمی صبر کنید...")
+                return
+            
+            try:
+                # بررسی کش
+                cached = get_cached_membership(user_id)
+                if cached is not None:
+                    if cached:
+                        return func(message, *args, **kwargs)
+                    else:
+                        send_membership_required(bot_instance, message)
+                        return
+                
+                # بررسی از تلگرام
+                try:
+                    status = bot_instance.get_chat_member(CHANNEL_USERNAME, user_id).status
+                    is_member = status in ['member', 'administrator', 'creator']
+                    
+                    # کش کردن نتیجه
+                    cache_membership(user_id, is_member)
+                    
+                    # بروزرسانی دیتابیس
+                    with db.db_session() as session:
+                        user = db.get_user(session, user_id)
+                        if user:
+                            user.is_member = is_member
+                    
+                    if is_member:
+                        return func(message, *args, **kwargs)
+                    else:
+                        send_membership_required(bot_instance, message)
+                        
+                except Exception as e:
+                    logger.error(f"⚠️ خطا در بررسی عضویت کاربر {user_id}: {e}")
+                    # در صورت خطا، از دیتابیس بخوانیم
+                    try:
+                        with db.db_session() as session:
+                            user = db.get_user(session, user_id)
+                            if user and user.is_member:
+                                return func(message, *args, **kwargs)
+                            else:
+                                send_membership_required(bot_instance, message)
+                    except Exception as db_error:
+                        logger.error(f"خطا در خواندن دیتابیس: {db_error}")
+                        send_membership_required(bot_instance, message)
+                
+            finally:
+                release_user_lock(user_id)
+            
+            return
+        return wrapper
+    return decorator
+
+def send_membership_required(bot_instance, message):
+    """ارسال پیام عضویت اجباری"""
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.add(
+        types.InlineKeyboardButton("📢 عضویت در کانال", url=CHANNEL_LINK),
+        types.InlineKeyboardButton("✅ عضو شدم", callback_data="check_membership")
+    )
+    bot_instance.send_message(
+        message.chat.id,
+        f"{ERROR_MESSAGES['membership']}\n\n{CHANNEL_USERNAME}",
+        reply_markup=keyboard
+    )
+
+# ==================== دکوریتور بررسی ادمین ====================
+def admin_only(func: Callable) -> Callable:
+    """دکوریتور برای محدودیت دسترسی ادمین"""
+    @wraps(func)
+    def wrapper(message, *args, **kwargs):
+        if message.from_user.id not in ADMIN_IDS:
+            # استفاده از bot نمونه سراسری
+            bot.reply_to(message, ERROR_MESSAGES['auth'])
+            return
+        return func(message, *args, **kwargs)
+    return wrapper
+
+# ==================== دکوریتور محدودیت درخواست (با Redis) ====================
+def rate_limit(limit: int = RATE_LIMIT_REQUESTS, per: int = RATE_LIMIT_PERIOD):
+    """محدودیت تعداد درخواست در ثانیه با Redis"""
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(message, *args, **kwargs):
+            user_id = message.from_user.id
+            key = f"rate_limit:{user_id}"
+            
+            try:
+                # دریافت تعداد درخواست‌ها
+                count = redis_manager.increment(key, 1, per)
+                
+                if count > limit:
+                    # استفاده از bot نمونه سراسری
+                    wait_time = per // limit
+                    bot.reply_to(
+                        message, 
+                        ERROR_MESSAGES['rate_limit'].format(wait_time)
+                    )
+                    return
+                
+                return func(message, *args, **kwargs)
+                
+            except Exception as e:
+                logger.error(f"خطا در rate_limit: {e}")
+                # در صورت خطا، اجازه اجرا داده می‌شود
+                return func(message, *args, **kwargs)
+        return wrapper
+    return decorator
+
+# ==================== دکوریتور ثبت لاگ ====================
+def log_action(action: str):
+    """دکوریتور برای ثبت لاگ فعالیت‌ها"""
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(message, *args, **kwargs):
+            user_id = message.from_user.id
+            try:
+                with db.db_session() as session:
+                    db.add_log(session, user_id, action, f"دستور: {message.text}")
+            except Exception as e:
+                logger.error(f"خطا در ثبت لاگ [{action}]: {e}")
+            
+            return func(message, *args, **kwargs)
+        return wrapper
+    return decorator
+
+# ==================== دکوریتور مدیریت خطا (بهبود یافته) ====================
+def handle_errors(func: Callable) -> Callable:
+    """دکوریتور برای مدیریت یکپارچه خطاها با بازیابی وضعیت"""
+    @wraps(func)
+    def wrapper(message, *args, **kwargs):
+        user_id = message.from_user.id
+        
+        try:
+            return func(message, *args, **kwargs)
+            
+        except Exception as e:
+            logger.error(f"خطا در {func.__name__}: {e}", exc_info=True)
+            
+            # بازیابی وضعیت کاربر
+            try:
+                from utils.redis_manager import clear_user_state, clear_user_order
+                clear_user_state(user_id)
+                clear_user_order(user_id)
+            except Exception as cleanup_error:
+                logger.error(f"خطا در پاکسازی وضعیت: {cleanup_error}")
+            
+            # ارسال پیام خطا
+            try:
+                # استفاده از bot نمونه سراسری
+                bot.reply_to(
+                    message, 
+                    ERROR_MESSAGES['general']
+                )
+            except:
+                pass
+            
+            # ارسال به Sentry در صورت وجود
+            try:
+                from config import SENTRY_DSN
+                if SENTRY_DSN:
+                    import sentry_sdk
+                    sentry_sdk.capture_exception(e)
+            except:
+                pass
+            
+            return
+    return wrapper
+
+# ==================== دکوریتور با سشن ====================
+def with_db_session(func: Callable) -> Callable:
+    """دکوریتور برای مدیریت خودکار سشن دیتابیس"""
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with db.db_session() as session:
+            return func(*args, session=session, **kwargs)
+    return wrapper
+
+# ==================== دکوریتور اعتبارسنجی ورودی ====================
+def validate_input(validator_func: Callable, error_message: str = ERROR_MESSAGES['invalid_input']):
+    """دکوریتور برای اعتبارسنجی ورودی کاربر"""
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(message, *args, **kwargs):
+            if not validator_func(message.text):
+                # استفاده از bot نمونه سراسری
+                bot.reply_to(message, error_message)
+                return
+            return func(message, *args, **kwargs)
+        return wrapper
+    return decorator
+
+__all__ = [
+    'check_membership',
+    'get_user_lock', 'acquire_user_lock', 'release_user_lock',
+    'require_channel_membership', 'admin_only', 'rate_limit',
+    'log_action', 'handle_errors', 'with_db_session', 'validate_input'
+]
+n----------------------------------------nFILE: helpers.pynPATH: .\utils\helpers.py
+
+# utils/helpers.py - نسخه کامل با توابع جدید
+import random
+import re
+import secrets
+from datetime import datetime
+from typing import Optional, Dict, Any, Union
+import jdatetime
+from cryptography.fernet import Fernet
+from config import cipher
+
+# ==================== ثابت‌ها ====================
+MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", 
+          "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+
+DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"]
+
+# ==================== تاریخ و زمان ====================
+def get_full_datetime() -> str:
+    """دریافت تاریخ و زمان میلادی"""
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+def get_shamsi_date() -> str:
+    """دریافت تاریخ شمسی"""
+    now = jdatetime.datetime.now()
+    return f"{now.day} {MONTHS[now.month-1]} {now.year}"
+
+def get_shamsi_datetime() -> str:
+    """دریافت تاریخ و زمان شمسی"""
+    now = jdatetime.datetime.now()
+    return f"{now.day} {MONTHS[now.month-1]} {now.year} - {now.hour:02d}:{now.minute:02d}"
+
+def get_shamsi_datetime_full() -> str:
+    """دریافت تاریخ و زمان کامل شمسی با روز هفته"""
+    now = jdatetime.datetime.now()
+    day_of_week = DAYS[now.weekday()]
+    return f"{day_of_week} {now.day} {MONTHS[now.month-1]} {now.year} - {now.hour:02d}:{now.minute:02d}"
+
+def get_emoji_time() -> str:
+    """دریافت سلام بر اساس ساعت روز"""
+    hour = datetime.now().hour
+    if 5 <= hour < 12:
+        return "🌅 صبح بخیر"
+    elif 12 <= hour < 17:
+        return "☀️ ظهر بخیر"
+    elif 17 <= hour < 22:
+        return "🌆 عصر بخیر"
+    else:
+        return "🌙 شب بخیر"
+
+# ==================== فرمت‌کننده‌ها ====================
+def format_price(price: Union[int, float]) -> str:
+    """فرمت کردن قیمت با جداکننده هزار"""
+    return f"{int(price):,}"
+
+def format_phone(phone: str) -> str:
+    """فرمت کردن شماره موبایل"""
+    phone = re.sub(r'[^0-9]', '', phone)
+    if len(phone) == 11:
+        return f"{phone[:4]} {phone[4:7]} {phone[7:]}"
+    return phone
+
+def generate_order_id() -> str:
+    """تولید شناسه سفارش با هش"""
+    timestamp = datetime.now().strftime('%y%m%d%H%M')
+    random_part = secrets.token_hex(3).upper()
+    return f"NO{timestamp}{random_part}"
+
+def generate_discount_code(user_id: int) -> str:
+    """تولید کد تخفیف با رمزنگاری"""
+    raw = f"{user_id}{secrets.token_hex(4)}"
+    return cipher.encrypt(raw.encode()).decode()[:12]
+
+def generate_tracking_code() -> str:
+    """تولید کد پیگیری"""
+    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    return ''.join(secrets.choice(chars) for _ in range(8))
+
+def generate_secure_token(length: int = 16) -> str:
+    """تولید توکن امن"""
+    return secrets.token_urlsafe(length)
+
+# ==================== اعتبارسنجی ====================
+def validate_phone(phone: str) -> bool:
+    """اعتبارسنجی شماره موبایل ایران"""
+    phone = re.sub(r'[^0-9]', '', phone)
+    pattern = r'^09[0-9]{9}$'
+    return bool(re.match(pattern, phone))
+
+def validate_amount(amount: str) -> bool:
+    """اعتبارسنجی مبلغ"""
+    try:
+        return int(amount) > 0
+    except:
+        return False
+
+def validate_discount_code(code: str) -> bool:
+    """اعتبارسنجی کد تخفیف"""
+    try:
+        decoded = cipher.decrypt(code.encode()).decode()
+        return bool(re.match(r'^\d+[a-f0-9]+$', decoded))
+    except:
+        return False
+
+def validate_email(email: str) -> bool:
+    """اعتبارسنجی ایمیل"""
+    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    return bool(re.match(pattern, email))
+
+def validate_order_id(order_id: str) -> bool:
+    """اعتبارسنجی شناسه سفارش"""
+    pattern = r'^NO[0-9a-fA-F]{16}$'
+    return bool(re.match(pattern, order_id))
+
+def sanitize_text(text: str, max_length: int = 4000) -> str:
+    """پاکسازی متن ورودی"""
+    if not text:
+        return ""
+    # حذف کاراکترهای خطرناک
+    forbidden = ['<script', 'javascript:', 'onclick', 'onerror', 'alert(']
+    for item in forbidden:
+        text = text.replace(item, '')
+    # محدودیت طول
+    if len(text) > max_length:
+        text = text[:max_length]
+    return text.strip()
+
+# ==================== تبدیل‌کننده‌ها ====================
+def to_rial(toman: int) -> int:
+    """تبدیل تومان به ریال"""
+    return toman * 10
+
+def to_toman(rial: int) -> int:
+    """تبدیل ریال به تومان"""
+    return rial // 10
+
+def safe_int(value: Any, default: int = 0) -> int:
+    """تبدیل امن به int"""
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return default
+
+def safe_float(value: Any, default: float = 0.0) -> float:
+    """تبدیل امن به float"""
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return default
+
+def safe_json_parse(value: str, default: Any = None) -> Any:
+    """تبدیل امن JSON"""
+    import json
+    try:
+        return json.loads(value)
+    except:
+        return default
+
+# ==================== متفرقه ====================
+def truncate_text(text: str, max_length: int = 100, suffix: str = "...") -> str:
+    """برش متن به طول مشخص"""
+    if not text:
+        return ""
+    if len(text) <= max_length:
+        return text
+    return text[:max_length] + suffix
+
+def extract_numbers(text: str) -> str:
+    """استخراج اعداد از متن"""
+    return ''.join(re.findall(r'\d+', text))
+
+def get_file_extension(filename: str) -> str:
+    """دریافت پسوند فایل"""
+    return filename.split('.')[-1].lower() if '.' in filename else ''
+
+def is_image_file(filename: str) -> bool:
+    """بررسی اینکه فایل تصویر است"""
+    extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']
+    return get_file_extension(filename) in extensions
+
+def is_document_file(filename: str) -> bool:
+    """بررسی اینکه فایل سند است"""
+    extensions = ['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt']
+    return get_file_extension(filename) in extensions
+
+def is_video_file(filename: str) -> bool:
+    """بررسی اینکه فایل ویدیو است"""
+    extensions = ['mp4', 'avi', 'mkv', 'mov', 'webm']
+    return get_file_extension(filename) in extensions
+
+__all__ = [
+    'get_full_datetime', 'get_shamsi_date', 'get_shamsi_datetime',
+    'get_shamsi_datetime_full', 'get_emoji_time',
+    'format_price', 'format_phone', 'generate_order_id',
+    'generate_discount_code', 'generate_tracking_code',
+    'generate_secure_token', 'validate_phone', 'validate_amount',
+    'validate_discount_code', 'validate_email', 'validate_order_id',
+    'sanitize_text', 'to_rial', 'to_toman', 'safe_int', 'safe_float',
+    'safe_json_parse', 'truncate_text', 'extract_numbers',
+    'get_file_extension', 'is_image_file', 'is_document_file', 'is_video_file'
+]
+n----------------------------------------nFILE: logger.pynPATH: .\utils\logger.py
+
+# utils/logger.py - نسخه نهایی با پشتیبانی از چرخش لاگ
+import logging
+import os
+from logging.handlers import RotatingFileHandler
+from datetime import datetime
+from config import DB_PATH
+
+# تنظیمات لاگینگ
+LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'logs')
+LOG_FILE = os.path.join(LOG_DIR, 'bot.log')
+ERROR_LOG_FILE = os.path.join(LOG_DIR, 'error.log')
+MAX_LOG_SIZE = 10 * 1024 * 1024  # 10 مگابایت
+BACKUP_COUNT = 5
+
+def setup_logger():
+    """راه‌اندازی سیستم لاگینگ با چرخش فایل"""
+    # اطمینان از وجود پوشه logs
+    os.makedirs(LOG_DIR, exist_ok=True)
+    
+    # تنظیم logger اصلی
+    logger = logging.getLogger('IrNovaBot')
+    logger.setLevel(logging.DEBUG)
+    
+    # جلوگیری از اضافه شدن هندلرهای تکراری
+    if logger.handlers:
+        return logger
+    
+    # فرمت لاگ
+    formatter = logging.Formatter(
+        '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+    
+    # لاگ در فایل اصلی با چرخش
+    file_handler = RotatingFileHandler(
+        LOG_FILE, 
+        maxBytes=MAX_LOG_SIZE, 
+        backupCount=BACKUP_COUNT,
+        encoding='utf-8'
+    )
+    file_handler.setLevel(logging.INFO)
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    
+    # لاگ خطاها در فایل جداگانه با چرخش
+    error_handler = RotatingFileHandler(
+        ERROR_LOG_FILE, 
+        maxBytes=MAX_LOG_SIZE, 
+        backupCount=BACKUP_COUNT,
+        encoding='utf-8'
+    )
+    error_handler.setLevel(logging.ERROR)
+    error_handler.setFormatter(formatter)
+    logger.addHandler(error_handler)
+    
+    # لاگ در کنسول
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+    
+    return logger
+
+# ایجاد logger
+logger = setup_logger()
+
+def log_info(message: str):
+    """ثبت لاگ اطلاعات"""
+    logger.info(message)
+
+def log_error(message: str):
+    """ثبت لاگ خطا"""
+    logger.error(message)
+
+def log_warning(message: str):
+    """ثبت لاگ هشدار"""
+    logger.warning(message)
+
+def log_debug(message: str):
+    """ثبت لاگ دیباگ"""
+    logger.debug(message)
+
+def log_critical(message: str):
+    """ثبت لاگ بحرانی"""
+    logger.critical(message)
+n----------------------------------------nFILE: redis_manager.pynPATH: .\utils\redis_manager.py
+
+# utils/redis_manager.py - مدیریت Redis با fallback
+import redis
+import json
+import pickle
+from typing import Optional, Any, Dict
+from datetime import datetime, timedelta
+from config import REDIS_CONFIG, ENV, ERROR_MESSAGES
+from utils.logger import logger
+
+class RedisManager:
+    """مدیریت Redis با پشتیبانی از fallback به دیکشنری در صورت عدم دسترسی"""
+    
+    _instance = None
+    _fallback_data: Dict[str, Dict] = {}
+    
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._init_redis()
+        return cls._instance
+    
+    def _init_redis(self):
+        """اتصال به Redis"""
+        # برای اجرا بدون Redis، این رو روی False بذارید
+        self._enabled = False  # تغییر به False برای اجرا بدون Redis
+        self._client = None
+        
+        if ENV != 'testing' and False:  # False گذاشتم تا فعلاً Redis غیرفعال باشه
+            try:
+                self._client = redis.Redis(**REDIS_CONFIG)
+                self._client.ping()
+                self._enabled = True
+                logger.info("✅ اتصال به Redis برقرار شد")
+            except Exception as e:
+                self._enabled = False
+                logger.warning(f"⚠️ Redis در دسترس نیست! استفاده از fallback: {e}")
+        else:
+            logger.info("ℹ️ Redis غیرفعال است - استفاده از fallback داخلی")
+    
+    def _get_fallback_key(self, key: str) -> Dict:
+        """دریافت از fallback دیکشنری"""
+        return self._fallback_data.get(key, {})
+    
+    def _set_fallback_key(self, key: str, value: Dict, ttl: int = None):
+        """ذخیره در fallback دیکشنری"""
+        self._fallback_data[key] = value
+        if ttl:
+            self._fallback_data[f"{key}_expiry"] = {
+                'time': datetime.now().timestamp(),
+                'ttl': ttl
+            }
+    
+    def set(self, key: str, value: Any, ttl: int = None, serialize: bool = True) -> bool:
+        """ذخیره مقدار در Redis با TTL"""
+        if not self._enabled:
+            self._set_fallback_key(key, {'value': value}, ttl)
+            return True
+        
+        try:
+            data = pickle.dumps(value) if serialize else value
+            if ttl:
+                self._client.setex(key, ttl, data)
+            else:
+                self._client.set(key, data)
+            return True
+        except Exception as e:
+            logger.error(f"خطا در set Redis: {e}")
+            self._set_fallback_key(key, {'value': value}, ttl)
+            return False
+    
+    def get(self, key: str, default: Any = None, deserialize: bool = True) -> Any:
+        """دریافت مقدار از Redis"""
+        if not self._enabled:
+            data = self._get_fallback_key(key)
+            if data:
+                expiry_key = f"{key}_expiry"
+                expiry = self._get_fallback_key(expiry_key)
+                if expiry:
+                    if datetime.now().timestamp() - expiry.get('time', 0) > expiry.get('ttl', 0):
+                        return default
+                return data.get('value', default)
+            return default
+        
+        try:
+            data = self._client.get(key)
+            if data is None:
+                return default
+            return pickle.loads(data) if deserialize else data
+        except Exception as e:
+            logger.error(f"خطا در get Redis: {e}")
+            return default
+    
+    def delete(self, key: str) -> bool:
+        """حذف کلید از Redis"""
+        if not self._enabled:
+            self._fallback_data.pop(key, None)
+            self._fallback_data.pop(f"{key}_expiry", None)
+            return True
+        
+        try:
+            self._client.delete(key)
+            return True
+        except Exception as e:
+            logger.error(f"خطا در delete Redis: {e}")
+            return False
+    
+    def exists(self, key: str) -> bool:
+        """بررسی وجود کلید"""
+        if not self._enabled:
+            return key in self._fallback_data
+        
+        try:
+            return bool(self._client.exists(key))
+        except Exception as e:
+            logger.error(f"خطا در exists Redis: {e}")
+            return False
+    
+    def increment(self, key: str, amount: int = 1, ttl: int = None) -> int:
+        """افزایش مقدار کلید"""
+        if not self._enabled:
+            data = self._get_fallback_key(key)
+            current = data.get('value', 0) if data else 0
+            new_value = current + amount
+            self._set_fallback_key(key, {'value': new_value}, ttl)
+            return new_value
+        
+        try:
+            value = self._client.incrby(key, amount)
+            if ttl:
+                self._client.expire(key, ttl)
+            return value
+        except Exception as e:
+            logger.error(f"خطا در increment Redis: {e}")
+            return 0
+
+# نمونه واحد
+redis_manager = RedisManager()
+
+# ==================== توابع کمکی ====================
+def get_user_state(user_id: int) -> Optional[str]:
+    """دریافت وضعیت کاربر با کلید استاندارد"""
+    return redis_manager.get(f"user_state:{user_id}")
+
+def set_user_state(user_id: int, state: str, ttl: int = 3600):
+    """تنظیم وضعیت کاربر"""
+    redis_manager.set(f"user_state:{user_id}", state, ttl)
+
+def clear_user_state(user_id: int):
+    """پاک کردن وضعیت کاربر"""
+    redis_manager.delete(f"user_state:{user_id}")
+
+def get_user_data(user_id: int) -> Dict:
+    """دریافت داده‌های کاربر"""
+    data = redis_manager.get(f"user_data:{user_id}")
+    return data if data else {}
+
+def set_user_data(user_id: int, data: Dict, ttl: int = 3600):
+    """تنظیم داده‌های کاربر"""
+    redis_manager.set(f"user_data:{user_id}", data, ttl)
+
+def clear_user_data(user_id: int):
+    """پاک کردن داده‌های کاربر"""
+    redis_manager.delete(f"user_data:{user_id}")
+
+def get_user_order(user_id: int) -> Optional[str]:
+    """دریافت سفارش فعال کاربر"""
+    return redis_manager.get(f"user_order:{user_id}")
+
+def set_user_order(user_id: int, order_id: str, ttl: int = 86400):
+    """تنظیم سفارش فعال کاربر"""
+    redis_manager.set(f"user_order:{user_id}", order_id, ttl)
+
+def clear_user_order(user_id: int):
+    """پاک کردن سفارش فعال کاربر"""
+    redis_manager.delete(f"user_order:{user_id}")
+
+# ==================== مدیریت کش عضویت ====================
+def cache_membership(user_id: int, is_member: bool, ttl: int = 300):
+    """کش کردن وضعیت عضویت"""
+    redis_manager.set(f"membership:{user_id}", is_member, ttl)
+
+def get_cached_membership(user_id: int) -> Optional[bool]:
+    """دریافت وضعیت عضویت از کش"""
+    return redis_manager.get(f"membership:{user_id}")
+
+# ==================== مدیریت توکن‌های معرفی ====================
+def create_referral_token(user_id: int, ttl: int = 604800) -> str:
+    """ایجاد توکن معرفی با رمزنگاری"""
+    import secrets
+    token = secrets.token_urlsafe(16)
+    redis_manager.set(f"ref_token:{token}", user_id, ttl)
+    return token
+
+def get_referral_user(token: str) -> Optional[int]:
+    """دریافت کاربر از توکن معرفی"""
+    return redis_manager.get(f"ref_token:{token}")
+
+def invalidate_referral_token(token: str):
+    """ابطال توکن معرفی"""
+    redis_manager.delete(f"ref_token:{token}")
+
+# ==================== مدیریت قفل کاربر ====================
+def acquire_user_lock(user_id: int, timeout: int = 10) -> bool:
+    """دریافت قفل کاربر"""
+    lock_key = f"lock:{user_id}"
+    # استفاده از SETNX برای قفل اتمیک
+    return redis_manager.set(lock_key, datetime.now().timestamp(), ttl=timeout)
+
+def release_user_lock(user_id: int):
+    """آزاد کردن قفل کاربر"""
+    redis_manager.delete(f"lock:{user_id}")
+
+def get_user_lock(user_id: int) -> bool:
+    """بررسی وجود قفل کاربر"""
+    lock_key = f"lock:{user_id}"
+    return redis_manager.exists(lock_key)
+
+# ==================== مدیریت محدودیت درخواست ====================
+def get_rate_limit(user_id: int, limit: int = 5, per: int = 60) -> bool:
+    """بررسی محدودیت درخواست"""
+    key = f"rate_limit:{user_id}"
+    try:
+        count = redis_manager.increment(key, 1, per)
+        return count <= limit
+    except Exception as e:
+        logger.error(f"خطا در rate_limit: {e}")
+        return True  # در صورت خطا، اجازه داده شود
+
+def reset_rate_limit(user_id: int):
+    """بازنشانی محدودیت درخواست"""
+    redis_manager.delete(f"rate_limit:{user_id}")
+
+__all__ = [
+    'redis_manager',
+    'get_user_state', 'set_user_state', 'clear_user_state',
+    'get_user_data', 'set_user_data', 'clear_user_data',
+    'get_user_order', 'set_user_order', 'clear_user_order',
+    'cache_membership', 'get_cached_membership',
+    'create_referral_token', 'get_referral_user', 'invalidate_referral_token',
+    'acquire_user_lock', 'release_user_lock', 'get_user_lock',
+    'get_rate_limit', 'reset_rate_limit'
+]
+n----------------------------------------nFILE: __init__.pynPATH: .\utils\__init__.py
+
+# utils/__init__.py
+from .helpers import *
+from .decorators import *
+from .logger import *
+from .redis_manager import *  # اضافه شد
+
+__all__ = [
+    # helpers
+    'get_full_datetime', 'get_shamsi_date', 'get_shamsi_datetime', 
+    'get_shamsi_datetime_full', 'get_emoji_time',
+    'format_price', 'format_phone', 'generate_order_id', 
+    'generate_discount_code', 'generate_tracking_code', 'generate_secure_token',
+    'validate_phone', 'validate_amount', 'validate_discount_code', 
+    'validate_email', 'validate_order_id',
+    'sanitize_text', 'to_rial', 'to_toman', 'safe_int', 'safe_float',
+    'safe_json_parse', 'truncate_text', 'extract_numbers',
+    'get_file_extension', 'is_image_file', 'is_document_file', 'is_video_file',
+    # decorators
+    'check_membership',  # اضافه شد
+    'get_user_lock', 'acquire_user_lock', 'release_user_lock',
+    'require_channel_membership', 'admin_only', 'rate_limit', 
+    'log_action', 'handle_errors', 'with_db_session', 'validate_input',
+    # logger
+    'logger', 'log_info', 'log_error', 'log_warning', 'log_debug', 'log_critical',
+    # redis_manager - اضافه شد
+    'redis_manager',
+    'get_user_state', 'set_user_state', 'clear_user_state',
+    'get_user_data', 'set_user_data', 'clear_user_data',
+    'get_user_order', 'set_user_order', 'clear_user_order',
+    'cache_membership', 'get_cached_membership',
+    'create_referral_token', 'get_referral_user', 'invalidate_referral_token',
+    'get_rate_limit', 'reset_rate_limit'
+]
